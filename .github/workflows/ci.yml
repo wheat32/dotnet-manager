@@ -163,12 +163,6 @@ jobs:
     # glibc of the machine that built it, and 26.04's own packages are compiled
     # against a raised CPU baseline (x86-64-v3 / AVX2) that pre-2015 hardware
     # does not have.
-    #
-    # 24.04's own Qt is 6.4, which is too old for this app - but that does not
-    # matter here, because build-appimage.sh fetches Qt from upstream with
-    # aqtinstall. That is the whole point of doing it in the script: the Qt
-    # version stops depending on the runner, so the runner can be chosen for
-    # its glibc instead.
     runs-on: ubuntu-24.04
 
     steps:
