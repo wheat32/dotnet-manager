@@ -15,6 +15,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QTreeWidget>
+#include <QTreeWidgetItem>
 #include <QVBoxLayout>
 
 namespace
@@ -43,11 +44,21 @@ constexpr int ROW_KIND_CHANNEL = 0;
 constexpr int ROW_KIND_RELEASE = 1;
 // A placeholder that is replaced once the channel's releases arrive.
 constexpr int ROW_KIND_LOADING = 2;
+// A component kind inside a channel: the SDK, or one shared framework.
+constexpr int ROW_KIND_GROUP = 3;
 
 // Filter selections for the "show" combo, stored as the combo's item data.
 constexpr int FILTER_ALL = 0;
 constexpr int FILTER_SDK = 1;
 constexpr int FILTER_RUNTIME = 2;
+
+// Identifies one group row across a rebuild, when the item itself is gone.
+QString groupKeyFor(const QTreeWidgetItem* item)
+{
+    return item->data(COLUMN_NAME, CHANNEL_KEY_ROLE).toString() + QLatin1Char('|')
+           + item->data(COLUMN_NAME, COMPONENT_KIND_ROLE).toString() + QLatin1Char('|')
+           + item->data(COLUMN_NAME, FRAMEWORK_ROLE).toString();
+}
 
 bool sameComponent(const InstalledComponent& component, const ComponentKind kind,
                    const QString& frameworkName)
@@ -412,6 +423,34 @@ AvailablePanel::RowAction AvailablePanel::actionForCurrentRow() const
         return RowAction::None;
     }
 
+    if (rowKind == ROW_KIND_GROUP)
+    {
+        const ReleaseChannel* channel = channelFor(channelKey);
+        if (channel == nullptr)
+        {
+            return RowAction::None;
+        }
+
+        const ComponentKind kind =
+            static_cast<ComponentKind>(item->data(COLUMN_NAME, COMPONENT_KIND_ROLE).toInt());
+        const QString framework = item->data(COLUMN_NAME, FRAMEWORK_ROLE).toString();
+
+        const DotnetVersion newest = newestInstalledIn(channelKey, kind, framework);
+        if (newest.isValid() == false)
+        {
+            return RowAction::Install;
+        }
+
+        const InstalledComponent* current = installedExact(kind, framework, newest);
+        if (current != nullptr && current->isPackageManaged())
+        {
+            return RowAction::None;
+        }
+
+        const DotnetVersion latest = latestPublished(*channel, kind);
+        return latest.isValid() && latest > newest ? RowAction::Update : RowAction::None;
+    }
+
     if (rowKind != ROW_KIND_RELEASE)
     {
         return RowAction::None;
@@ -502,15 +541,29 @@ void AvailablePanel::rebuildTree() const
         return;
     }
 
-    // Expansion is the user's place in the list; rebuilding must not lose it.
-    QSet<QString> expanded;
-    QString selectedChannel;
+    // Expansion is the user's place in the list; rebuilding must not lose it,
+    // at either level - toggling a filter should not collapse the group they
+    // were reading.
+    QSet<QString> expandedChannels;
+    QSet<QString> expandedGroups;
     for (int i = 0; i < m_tree->topLevelItemCount(); ++i)
     {
         const QTreeWidgetItem* item = m_tree->topLevelItem(i);
-        if (item->isExpanded())
+        const QString channelKey = item->data(COLUMN_NAME, CHANNEL_KEY_ROLE).toString();
+        if (item->isExpanded() == false)
         {
-            expanded.insert(item->data(COLUMN_NAME, CHANNEL_KEY_ROLE).toString());
+            continue;
+        }
+        expandedChannels.insert(channelKey);
+
+        for (int c = 0; c < item->childCount(); ++c)
+        {
+            const QTreeWidgetItem* child = item->child(c);
+            if (child->isExpanded()
+                && child->data(COLUMN_NAME, ROW_KIND_ROLE).toInt() == ROW_KIND_GROUP)
+            {
+                expandedGroups.insert(groupKeyFor(child));
+            }
         }
     }
 
@@ -551,9 +604,17 @@ void AvailablePanel::rebuildTree() const
 
         populateChannel(channelItem, channel.channelKey);
 
-        if (expanded.contains(channel.channelKey))
+        if (expandedChannels.contains(channel.channelKey))
         {
             channelItem->setExpanded(true);
+            for (int c = 0; c < channelItem->childCount(); ++c)
+            {
+                QTreeWidgetItem* child = channelItem->child(c);
+                if (expandedGroups.contains(groupKeyFor(child)))
+                {
+                    child->setExpanded(true);
+                }
+            }
         }
     }
 
@@ -575,25 +636,122 @@ void AvailablePanel::rebuildTree() const
     updateButtons();
 }
 
-void AvailablePanel::populateChannel(QTreeWidgetItem* channelItem, const QString& channelKey) const
+QList<AvailablePanel::ComponentGroup> AvailablePanel::groupsIn(
+    const QList<AvailableRelease>& releases)
+{
+    // Display order, not discovery order: the SDK is what most people came
+    // for, and the two runtimes read better in a fixed order than in whatever
+    // order the feed happened to list them.
+    QList<ComponentGroup> ordered;
+    ordered.append({ComponentKind::Sdk, QString()});
+    ordered.append({ComponentKind::Runtime, QStringLiteral("Microsoft.NETCore.App")});
+    ordered.append({ComponentKind::Runtime, QStringLiteral("Microsoft.AspNetCore.App")});
+
+    QList<ComponentGroup> present;
+    for (const ComponentGroup& candidate : ordered)
+    {
+        for (const AvailableRelease& release : releases)
+        {
+            const QString framework =
+                release.kind == ComponentKind::Sdk ? QString() : release.frameworkName;
+            if (release.kind == candidate.kind && framework == candidate.frameworkName)
+            {
+                present.append(candidate);
+                break;
+            }
+        }
+    }
+
+    // Anything the feed lists that is not one of the three above still gets a
+    // group rather than being dropped.
+    for (const AvailableRelease& release : releases)
+    {
+        if (release.kind == ComponentKind::Sdk)
+        {
+            continue;
+        }
+        const ComponentGroup group{release.kind, release.frameworkName};
+        if (present.contains(group) == false)
+        {
+            present.append(group);
+        }
+    }
+
+    return present;
+}
+
+QString AvailablePanel::groupLabel(const ComponentGroup& group) const
+{
+    if (group.kind == ComponentKind::Sdk)
+    {
+        return tr(".NET SDK");
+    }
+    return DotnetPaths::frameworkDisplayName(group.frameworkName);
+}
+
+QString AvailablePanel::groupStatus(const QString& channelKey, const ComponentGroup& group) const
+{
+    const ReleaseChannel* channel = channelFor(channelKey);
+    if (channel == nullptr)
+    {
+        return {};
+    }
+
+    const DotnetVersion newest =
+        newestInstalledIn(channelKey, group.kind, group.frameworkName);
+    if (newest.isValid() == false)
+    {
+        return tr("Not installed");
+    }
+
+    const DotnetVersion latest = latestPublished(*channel, group.kind);
+    if (latest.isValid() == false || latest <= newest)
+    {
+        return tr("Up to date");
+    }
+
+    const InstalledComponent* current =
+        installedExact(group.kind, group.frameworkName, newest);
+    if (current != nullptr && current->isPackageManaged())
+    {
+        return tr("Update via %1").arg(PackageManager::detect().displayName);
+    }
+    return tr("Update available");
+}
+
+void AvailablePanel::populateGroup(QTreeWidgetItem* channelItem, const QString& channelKey,
+                                   const ComponentGroup& group,
+                                   const QList<AvailableRelease>& releases) const
 {
     const ThemeManager& theme = ThemeManager::instance();
     const QSize iconSize(ROW_ICON_PIXELS, ROW_ICON_PIXELS);
     const QIcon installedIcon = IconUtils::themedIcon(
         QStringLiteral(":/assets/check-circle-fill.svg"), theme.accentColor(), iconSize);
 
-    // Rebuilt wholesale: the filters can change what belongs here, and the
-    // list is short enough that patching it in place would be more code for
-    // no gain.
-    const QList<QTreeWidgetItem*> old = channelItem->takeChildren();
-    qDeleteAll(old);
+    QTreeWidgetItem* groupItem = new QTreeWidgetItem(channelItem);
+    groupItem->setText(COLUMN_NAME, groupLabel(group));
+    groupItem->setText(COLUMN_STATE, groupStatus(channelKey, group));
+    groupItem->setData(COLUMN_NAME, ROW_KIND_ROLE, ROW_KIND_GROUP);
+    groupItem->setData(COLUMN_NAME, CHANNEL_KEY_ROLE, channelKey);
+    groupItem->setData(COLUMN_NAME, FRAMEWORK_ROLE, group.frameworkName);
+    groupItem->setData(COLUMN_NAME, COMPONENT_KIND_ROLE, static_cast<int>(group.kind));
+    groupItem->setSizeHint(COLUMN_NAME, QSize(0, theme.metrics().tableRowHeight));
 
-    if (m_showDaily->isChecked())
+    const ReleaseChannel* channel = channelFor(channelKey);
+    if (channel != nullptr)
     {
-        // A daily build has no published version number - it is whatever the
-        // feed's newest build happens to be - so it is offered as one row per
-        // channel that installs "the latest daily on this channel".
-        QTreeWidgetItem* daily = new QTreeWidgetItem(channelItem);
+        const DotnetVersion latest = latestPublished(*channel, group.kind);
+        if (latest.isValid())
+        {
+            groupItem->setText(COLUMN_SUPPORT, tr("Latest %1").arg(latest.toString()));
+        }
+    }
+
+    // The daily build installs an SDK, so it belongs under the SDK group
+    // rather than floating at the top of the channel.
+    if (group.kind == ComponentKind::Sdk && m_showDaily->isChecked())
+    {
+        QTreeWidgetItem* daily = new QTreeWidgetItem(groupItem);
         daily->setText(COLUMN_NAME, tr("Latest daily build"));
         daily->setText(COLUMN_STATE, tr("Daily"));
         daily->setToolTip(COLUMN_NAME,
@@ -607,32 +765,19 @@ void AvailablePanel::populateChannel(QTreeWidgetItem* channelItem, const QString
         daily->setSizeHint(COLUMN_NAME, QSize(0, theme.metrics().tableRowHeight));
     }
 
-    if (m_releasesByChannel.contains(channelKey) == false)
-    {
-        QTreeWidgetItem* loading = new QTreeWidgetItem(channelItem);
-        loading->setText(COLUMN_NAME, tr("Expand to load releases..."));
-        loading->setData(COLUMN_NAME, ROW_KIND_ROLE, ROW_KIND_LOADING);
-        loading->setForeground(COLUMN_NAME, theme.disabledIconColor());
-        loading->setSizeHint(COLUMN_NAME, QSize(0, theme.metrics().tableRowHeight));
-        return;
-    }
-
-    const QList<AvailableRelease>& releases = m_releasesByChannel.value(channelKey);
     for (const AvailableRelease& release : releases)
     {
-        if (passesFilter(release) == false)
+        const QString framework =
+            release.kind == ComponentKind::Sdk ? QString() : release.frameworkName;
+        if (release.kind != group.kind || framework != group.frameworkName)
         {
             continue;
         }
 
-        QTreeWidgetItem* row = new QTreeWidgetItem(channelItem);
+        QTreeWidgetItem* row = new QTreeWidgetItem(groupItem);
 
-        const QString label = release.kind == ComponentKind::Sdk
-                                  ? tr("SDK %1").arg(release.version.toString())
-                                  : tr("%1 %2").arg(
-                                        DotnetPaths::frameworkDisplayName(release.frameworkName),
-                                        release.version.toString());
-        row->setText(COLUMN_NAME, label);
+        // The group already names the component, so the row is just a version.
+        row->setText(COLUMN_NAME, release.version.toString());
         row->setText(COLUMN_RELEASED, release.releaseDate.isValid()
                                           ? release.releaseDate.toString(Qt::ISODate)
                                           : QString());
@@ -658,6 +803,46 @@ void AvailablePanel::populateChannel(QTreeWidgetItem* channelItem, const QString
     }
 }
 
+void AvailablePanel::populateChannel(QTreeWidgetItem* channelItem, const QString& channelKey) const
+{
+    const ThemeManager& theme = ThemeManager::instance();
+
+    // Rebuilt wholesale: the filters can change what belongs here, and the
+    // list is short enough that patching it in place would be more code for
+    // no gain.
+    const QList<QTreeWidgetItem*> old = channelItem->takeChildren();
+    qDeleteAll(old);
+
+    if (m_releasesByChannel.contains(channelKey) == false)
+    {
+        QTreeWidgetItem* loading = new QTreeWidgetItem(channelItem);
+        loading->setText(COLUMN_NAME, tr("Expand to load releases..."));
+        loading->setData(COLUMN_NAME, ROW_KIND_ROLE, ROW_KIND_LOADING);
+        loading->setForeground(COLUMN_NAME, theme.disabledIconColor());
+        loading->setSizeHint(COLUMN_NAME, QSize(0, theme.metrics().tableRowHeight));
+        return;
+    }
+
+    // Filtered before the groups are worked out, not after: a group whose
+    // every version is filtered away should not be listed at all, which is
+    // what "SDKs only" has to mean.
+    QList<AvailableRelease> visible;
+    const QList<AvailableRelease>& releases = m_releasesByChannel.value(channelKey);
+    for (const AvailableRelease& release : releases)
+    {
+        if (passesFilter(release))
+        {
+            visible.append(release);
+        }
+    }
+
+    const QList<ComponentGroup> groups = groupsIn(visible);
+    for (const ComponentGroup& group : groups)
+    {
+        populateGroup(channelItem, channelKey, group, visible);
+    }
+}
+
 QList<InstallRequest> AvailablePanel::requestsForCurrentRow() const
 {
     const QTreeWidgetItem* item = m_tree->currentItem();
@@ -678,6 +863,31 @@ QList<InstallRequest> AvailablePanel::requestsForCurrentRow() const
         request.version = item->data(COLUMN_NAME, VERSION_ROLE).toString();
         request.channel = channelKey;
         request.quality = item->data(COLUMN_NAME, QUALITY_ROLE).toString();
+        return {request};
+    }
+
+    if (rowKind == ROW_KIND_GROUP)
+    {
+        const ReleaseChannel* channel = channelFor(channelKey);
+        if (channel == nullptr)
+        {
+            return {};
+        }
+
+        const ComponentKind kind =
+            static_cast<ComponentKind>(item->data(COLUMN_NAME, COMPONENT_KIND_ROLE).toInt());
+        const QString framework = item->data(COLUMN_NAME, FRAMEWORK_ROLE).toString();
+        const DotnetVersion latest = latestPublished(*channel, kind);
+        if (latest.isValid() == false)
+        {
+            return {};
+        }
+
+        InstallRequest request;
+        request.kind = kind;
+        request.frameworkName = framework;
+        request.version = latest.toString();
+        request.channel = channelKey;
         return {request};
     }
 
@@ -863,6 +1073,24 @@ QString AvailablePanel::disabledReason() const
                 .arg(exact->owningPackage, PackageManager::detect().displayName);
         }
         return {};
+    }
+
+    if (rowKind == ROW_KIND_GROUP)
+    {
+        const ComponentKind kind =
+            static_cast<ComponentKind>(item->data(COLUMN_NAME, COMPONENT_KIND_ROLE).toInt());
+        const QString framework = item->data(COLUMN_NAME, FRAMEWORK_ROLE).toString();
+        const DotnetVersion newest = newestInstalledIn(channelKey, kind, framework);
+
+        const InstalledComponent* current =
+            newest.isValid() ? installedExact(kind, framework, newest) : nullptr;
+        if (current != nullptr && current->isPackageManaged())
+        {
+            return tr("%1 belongs to the %2 package. Update it with %3.")
+                .arg(current->displayName(), current->owningPackage,
+                     PackageManager::detect().displayName);
+        }
+        return tr("Already up to date.");
     }
 
     if (rowKind != ROW_KIND_CHANNEL)

@@ -62,9 +62,34 @@ private:
         Downgrade
     };
 
+    // One component kind within a channel: the SDK, or one shared framework.
+    struct ComponentGroup
+    {
+        ComponentKind kind = ComponentKind::Sdk;
+        // Empty for the SDK.
+        QString frameworkName;
+
+        bool operator==(const ComponentGroup& other) const
+        {
+            return kind == other.kind && frameworkName == other.frameworkName;
+        }
+    };
+
     void buildUi();
     void rebuildTree() const;
     void populateChannel(QTreeWidgetItem* channelItem, const QString& channelKey) const;
+    // Adds one component-kind group under a channel, with its versions
+    // beneath it. `releases` is already filtered.
+    void populateGroup(QTreeWidgetItem* channelItem, const QString& channelKey,
+                       const ComponentGroup& group,
+                       const QList<AvailableRelease>& releases) const;
+    // The kinds present in `releases`, in display order: SDK, then runtimes.
+    // Only kinds with at least one visible version, so the caller must pass
+    // the filtered list.
+    [[nodiscard]] static QList<ComponentGroup> groupsIn(const QList<AvailableRelease>& releases);
+    [[nodiscard]] QString groupLabel(const ComponentGroup& group) const;
+    [[nodiscard]] QString groupStatus(const QString& channelKey,
+                                      const ComponentGroup& group) const;
     void updateButtons() const;
     void refreshIcons() const;
 
