@@ -1,0 +1,146 @@
+/* ==========================================================================
+   .NET Manager - comfortable density
+
+   Geometry only: padding, spacing and minimum heights. Colors live in
+   style_dark.qss / style_light.qss, which this sheet is appended to at
+   runtime.
+
+   The margins and row heights a stylesheet cannot express live in
+   DensityMetrics in uiDensity.cpp. The two are halves of one setting; a
+   change here without a matching change there produces a UI whose padding and
+   margins disagree.
+   ========================================================================== */
+
+#toolbar
+{
+    padding: 9px 18px;
+}
+
+QToolButton
+{
+    padding: 8px;
+}
+
+QTabBar::tab
+{
+    padding: 11px 22px;
+    margin-right: 9px;
+}
+
+QPushButton
+{
+    padding: 9px 20px;
+    min-height: 32px;
+}
+
+QLineEdit,
+QComboBox
+{
+    padding: 7px 12px;
+    min-height: 32px;
+}
+
+QComboBox::drop-down
+{
+    width: 26px;
+}
+
+QPlainTextEdit
+{
+    padding: 9px;
+}
+
+QGroupBox
+{
+    padding: 18px 18px 18px 18px;
+    margin-top: 13px;
+}
+
+QGroupBox::title
+{
+    padding: 0px 9px;
+    left: 9px;
+}
+
+QHeaderView::section
+{
+    padding: 9px 9px;
+}
+
+QTreeView::item,
+QTableView::item
+{
+    padding: 5px 9px;
+}
+
+QCheckBox,
+QRadioButton
+{
+    spacing: 9px;
+}
+
+QCheckBox::indicator,
+QRadioButton::indicator
+{
+    width: 18px;
+    height: 18px;
+}
+
+/* --------------------------------------------------------------------------
+   Number spinner.
+
+   The spinner is a fixed-size composite: its two arrow buttons are each half
+   the widget's height, and its display is a borderless QLineEdit filling the
+   rest. The generic QPushButton and QLineEdit rules above would impose a
+   min-height taller than the whole spinner, which pushes the lower arrow out
+   of view entirely - so every inherited geometry value is reset here.
+   -------------------------------------------------------------------------- */
+
+#numberSpinnerDisplay
+{
+    padding: 0px 8px;
+    min-height: 0px;
+    min-width: 0px;
+}
+
+#numberSpinnerBtnUp,
+#numberSpinnerBtnDown
+{
+    padding: 0px;
+    margin: 0px;
+    min-height: 0px;
+    min-width: 0px;
+}
+
+QScrollBar:vertical
+{
+    width: 12px;
+    margin: 0px;
+}
+
+QScrollBar:horizontal
+{
+    height: 12px;
+    margin: 0px;
+}
+
+QScrollBar::handle:vertical
+{
+    min-height: 36px;
+}
+
+QScrollBar::handle:horizontal
+{
+    min-width: 36px;
+}
+
+#operationLog
+{
+    padding: 18px;
+}
+
+#infoBannerText,
+#toastNotification
+{
+    padding: 9px;
+}

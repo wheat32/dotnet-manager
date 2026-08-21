@@ -1,0 +1,3 @@
+# Microsoft's installer script is vendored verbatim; keeping it out of language
+# statistics stops the repository being reported as mostly shell.
+src/scripts/dotnet-install.sh linguist-vendored

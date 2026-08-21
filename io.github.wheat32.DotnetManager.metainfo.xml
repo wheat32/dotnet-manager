@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.wheat32.DotnetManager</id>
+  <name>.NET Manager</name>
+  <summary>Install and switch between .NET SDKs and runtimes</summary>
+  <description>
+    <p>
+      A Qt graphical front end for managing .NET on Linux. It installs, removes
+      and switches between .NET SDKs and runtimes in /usr/share/dotnet, the
+      location every distribution's own .NET packages use.
+    </p>
+    <p>
+      Installs go through Microsoft's own dotnet-install.sh, and the list of
+      what is available comes from Microsoft's published release metadata, so
+      LTS, standard-term and out-of-support channels are labeled as such.
+      Pre-release and daily builds are available behind a checkbox.
+    </p>
+    <p>
+      Versions installed by the distribution's package manager are detected and
+      shown read-only, because deleting their files here would leave the
+      package database describing files that are gone. Everything else can be
+      removed from the app.
+    </p>
+    <p>
+      SDK workloads are managed through the dotnet command itself, so the list
+      of workloads and the available operations always match the SDK that is
+      installed.
+    </p>
+  </description>
+
+  <url type="homepage">https://github.com/wheat32/dotnet-manager</url>
+  <url type="bugtracker">https://github.com/wheat32/dotnet-manager/issues</url>
+
+  <launchable type="desktop-id">io.github.wheat32.DotnetManager.desktop</launchable>
+
+  <provides>
+    <binary>dotnet-manager</binary>
+  </provides>
+
+  <categories>
+    <category>Development</category>
+    <category>Building</category>
+  </categories>
+
+  <developer id="io.github.wheat32">
+    <name>wheat32</name>
+  </developer>
+
+  <content_rating type="oars-1.1"/>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+
+  <recommends>
+    <internet>always</internet>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </recommends>
+
+  <releases>
+    <release version="0.1.0" date="2026-08-21">
+      <description>
+        <p>First pre-release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

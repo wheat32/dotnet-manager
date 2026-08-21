@@ -1,0 +1,44 @@
+name: Feature request
+description: Suggest a new feature or enhancement for .NET Manager.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before requesting
+      options:
+        - label: >
+            I have checked that this has not already been requested.
+          required: true
+        - label: >
+            I understand this app can only do what **`dotnet-install.sh`, the `dotnet` CLI and the
+            published .NET release metadata** expose. Anything those cannot do cannot be added here.
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation you run into, not just the feature you have in mind.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like it to do?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do instead today?
+      description: The command you currently run by hand, or the tool you use instead.
+    validations:
+      required: false

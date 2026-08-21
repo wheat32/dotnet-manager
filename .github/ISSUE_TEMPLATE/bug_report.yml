@@ -1,0 +1,102 @@
+name: Bug report
+description: Report a bug or unexpected behavior in .NET Manager.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a report.
+
+        > **A version your package manager installed cannot be removed here.** That is
+        > deliberate, not a bug: deleting those files would leave your package database
+        > describing files that are gone. Remove them with your package manager instead.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before reporting
+      options:
+        - label: >
+            I am running the **latest release**, or a build from `main`.
+          required: true
+        - label: >
+            **polkit is installed** (`polkit` on Arch, `policykit-1` on Debian/Ubuntu). The app
+            needs it to write to `/usr/share/dotnet`, and says so on startup when it is missing.
+          required: true
+        - label: >
+            I understand this app drives **Microsoft's `dotnet-install.sh` and the `dotnet` CLI**.
+            A failure coming from one of those is reported here as-is; the output in the log pane
+            is the important part.
+          required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: >
+        Your distribution, package manager, desktop environment, and how you installed the app
+        (AppImage, Flatpak, native build).
+      render: text
+      placeholder: |
+        Distro:            Arch Linux
+        Package manager:   yay
+        Desktop:           KDE Plasma 6.x (Wayland)
+        Install method:    AppImage
+        .NET Manager:      vX.X.X
+    validations:
+      required: true
+
+  - type: textarea
+    id: dotnet-state
+    attributes:
+      label: .NET state
+      description: Output of `dotnet --list-sdks` and `dotnet --list-runtimes`.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Available tab
+        2. Expand .NET 10.0
+        3. Select SDK 10.0.400 and click Install
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected to happen
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What actually happened
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output pane and logs
+      description: >
+        Paste the contents of the output pane at the bottom of the window, including the `$` line
+        showing the exact command that ran. If the problem happens at startup instead, run the app
+        from a terminal and paste what it prints. Screenshots can be dropped straight into this
+        field.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Recent system updates, an unusual DOTNET_ROOT, a hand-written global.json, and so on.
+    validations:
+      required: false

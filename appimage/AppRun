@@ -1,0 +1,20 @@
+#!/bin/sh
+# AppRun - entry point for the .NET Manager AppImage.
+#
+# Points Qt at the libraries and plugins bundled inside the AppDir before
+# handing over to the real binary. Without QT_PLUGIN_PATH the app finds no
+# platform plugin and exits with "could not load the Qt platform plugin".
+
+HERE="$(dirname "$(readlink -f "${0}")")"
+
+export LD_LIBRARY_PATH="${HERE}/usr/lib:${LD_LIBRARY_PATH}"
+export QT_PLUGIN_PATH="${HERE}/usr/plugins"
+export QT_QPA_PLATFORM_PLUGIN_PATH="${HERE}/usr/plugins/platforms"
+export XDG_DATA_DIRS="${HERE}/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+
+# LD_LIBRARY_PATH above would also be inherited by dotnet-install.sh, pacman
+# and every other host program the app runs, pointing them at the bundled Qt
+# and its dependencies. CommandRunner strips the AppDir out of a child's
+# environment for exactly that reason - see childEnvironment() there.
+
+exec "${HERE}/usr/bin/dotnet-manager" "$@"

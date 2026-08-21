@@ -1,0 +1,31 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/">
+        <file>version.json</file>
+        <file>style_dark.qss</file>
+        <file>style_light.qss</file>
+        <file>density_compact.qss</file>
+        <file>density_default.qss</file>
+        <file>density_comfortable.qss</file>
+        <file>assets/app-icon.svg</file>
+        <file>assets/arrow-clockwise.svg</file>
+        <file>assets/box-arrow-down.svg</file>
+        <file>assets/box-seam.svg</file>
+        <file>assets/check2.svg</file>
+        <file>assets/check-circle-fill.svg</file>
+        <file>assets/chevron-down.svg</file>
+        <file>assets/chevron-right.svg</file>
+        <file>assets/chevron-up.svg</file>
+        <file>assets/exclamation-triangle.svg</file>
+        <file>assets/gear.svg</file>
+        <file>assets/lock-fill.svg</file>
+        <file>assets/puzzle.svg</file>
+        <file>assets/search.svg</file>
+        <file>assets/star-fill.svg</file>
+        <file>assets/terminal.svg</file>
+        <file>assets/trash3.svg</file>
+    </qresource>
+    <qresource prefix="/">
+        <file>scripts/dotnet-install.sh</file>
+    </qresource>
+</RCC>

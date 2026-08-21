@@ -1,0 +1,582 @@
+/* ==========================================================================
+   .NET Manager - light theme
+
+   Palette
+     window      #f6f7f9      border        #dfe3ea
+     panel       #ffffff      border strong #c8cfda
+     input       #ffffff      text          #1d2430
+     hover       #eef1f5      muted text    #5b6472
+     accent      #512bd4      accent fill   #512bd4
+     fill hover  #6742de      fill pressed  #4522b8
+     good        #157f5f      danger        #d1343b
+
+   The accent is the .NET brand purple. Color only: everything that controls
+   how much room a control takes up - padding, spacing, minimum heights - lives
+   in density_*.qss, which is appended to this sheet at runtime. Keep it that
+   way: a geometry value here would silently override the user's density
+   choice.
+
+   Generated to mirror style_dark.qss rule for rule. When a rule is added to
+   one sheet, add the same rule to the other.
+   ========================================================================== */
+
+QWidget
+{
+    background-color: #f6f7f9;
+    color: #1d2430;
+    font-size: 13px;
+}
+
+QMainWindow,
+QDialog
+{
+    background-color: #f6f7f9;
+}
+
+/* Labels inherit the QWidget background above and would paint an opaque
+   rectangle over whatever they sit on. */
+QLabel
+{
+    background: transparent;
+}
+
+QToolTip
+{
+    background-color: #ffffff;
+    color: #1d2430;
+    border: 1px solid #c8cfda;
+}
+
+/* --------------------------------------------------------------------------
+   Toolbar
+   -------------------------------------------------------------------------- */
+
+#toolbar
+{
+    background-color: #ffffff;
+    border-bottom: 1px solid #dfe3ea;
+    spacing: 6px;
+}
+
+/* Children of the toolbar inherit the plain QWidget rule above and would
+   paint a window-colored rectangle across the strip. */
+#toolbar > QWidget
+{
+    background: transparent;
+}
+
+#processLabel
+{
+    color: #5b6472;
+}
+
+QToolButton
+{
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+QToolButton:hover
+{
+    background-color: #eef1f5;
+    border-color: #c8cfda;
+}
+
+QToolButton:pressed
+{
+    background-color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   Tabs and panels
+   -------------------------------------------------------------------------- */
+
+QTabWidget::pane
+{
+    background-color: #ffffff;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+}
+
+QTabBar::tab
+{
+    background-color: transparent;
+    color: #5b6472;
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+}
+
+QTabBar::tab:hover
+{
+    color: #1d2430;
+}
+
+QTabBar::tab:selected
+{
+    color: #1d2430;
+    border-bottom-color: #512bd4;
+}
+
+#installedPanel,
+#availablePanel,
+#workloadsPanel
+{
+    background-color: #ffffff;
+}
+
+QSplitter::handle
+{
+    background-color: #dfe3ea;
+}
+
+/* --------------------------------------------------------------------------
+   Text roles
+   -------------------------------------------------------------------------- */
+
+#sectionLabel
+{
+    color: #1d2430;
+    font-weight: 600;
+}
+
+#mutedLabel
+{
+    color: #5b6472;
+}
+
+#hintLabel
+{
+    color: #6c7482;
+}
+
+#toggleStatusLabel
+{
+    color: #5b6472;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   Tables and trees
+   -------------------------------------------------------------------------- */
+
+QTreeWidget,
+QTableWidget,
+QTreeView,
+QTableView
+{
+    background-color: #ffffff;
+    alternate-background-color: #f2f4f7;
+    color: #1d2430;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+    gridline-color: #dfe3ea;
+    selection-background-color: #e4dcfb;
+    selection-color: #ffffff;
+    outline: none;
+}
+
+QTreeView::item:hover,
+QTableView::item:hover
+{
+    background-color: #eef1f5;
+}
+
+QTreeView::item:selected,
+QTableView::item:selected
+{
+    background-color: #e4dcfb;
+    color: #ffffff;
+}
+
+QTreeView::branch
+{
+    background: transparent;
+}
+
+QTreeView::branch:has-children:!has-siblings:closed,
+QTreeView::branch:closed:has-children:has-siblings
+{
+    image: url(:/generated/chevron-right-light.svg);
+}
+
+QTreeView::branch:open:has-children:!has-siblings,
+QTreeView::branch:open:has-children:has-siblings
+{
+    image: url(:/generated/chevron-down-light.svg);
+}
+
+QHeaderView::section
+{
+    background-color: #ffffff;
+    color: #5b6472;
+    border: none;
+    border-right: 1px solid #dfe3ea;
+    border-bottom: 1px solid #dfe3ea;
+    font-weight: 600;
+}
+
+QHeaderView::section:last
+{
+    border-right: none;
+}
+
+/* --------------------------------------------------------------------------
+   Buttons
+   -------------------------------------------------------------------------- */
+
+QPushButton
+{
+    background-color: #ffffff;
+    color: #1d2430;
+    border: 1px solid #c8cfda;
+    border-radius: 6px;
+}
+
+QPushButton:hover
+{
+    background-color: #eef1f5;
+    border-color: #aab3c2;
+}
+
+QPushButton:pressed
+{
+    background-color: #f2f4f7;
+}
+
+QPushButton:disabled
+{
+    background-color: #ffffff;
+    color: #a8aeba;
+    border-color: #dfe3ea;
+}
+
+#primaryButton
+{
+    background-color: #512bd4;
+    color: #ffffff;
+    border-color: #512bd4;
+    font-weight: 600;
+}
+
+#primaryButton:hover
+{
+    background-color: #6742de;
+    border-color: #6742de;
+}
+
+#primaryButton:pressed
+{
+    background-color: #4522b8;
+}
+
+#primaryButton:disabled
+{
+    background-color: #d5dce6;
+    color: #8c94a2;
+    border-color: #d5dce6;
+}
+
+#dangerButton
+{
+    background-color: #ffffff;
+    color: #d1343b;
+    border-color: #eccdcf;
+}
+
+#dangerButton:hover
+{
+    background-color: #fdeced;
+    border-color: #dfa5a9;
+}
+
+#dangerButton:disabled
+{
+    color: #c99a9d;
+    border-color: #dfe3ea;
+}
+
+/* --------------------------------------------------------------------------
+   Inputs
+   -------------------------------------------------------------------------- */
+
+QLineEdit,
+QPlainTextEdit,
+QTextEdit
+{
+    background-color: #ffffff;
+    color: #1d2430;
+    border: 1px solid #c8cfda;
+    border-radius: 6px;
+    selection-background-color: #e4dcfb;
+    selection-color: #ffffff;
+}
+
+QLineEdit:focus,
+QPlainTextEdit:focus
+{
+    border-color: #512bd4;
+}
+
+QLineEdit:disabled
+{
+    background-color: #ffffff;
+    color: #a8aeba;
+}
+
+QComboBox
+{
+    background-color: #ffffff;
+    color: #1d2430;
+    border: 1px solid #c8cfda;
+    border-radius: 6px;
+}
+
+QComboBox:hover
+{
+    border-color: #aab3c2;
+}
+
+QComboBox::drop-down
+{
+    border: none;
+}
+
+QComboBox::down-arrow
+{
+    image: url(:/generated/chevron-down-light.svg);
+    width: 10px;
+    height: 10px;
+}
+
+QComboBox QAbstractItemView
+{
+    background-color: #ffffff;
+    color: #1d2430;
+    border: 1px solid #c8cfda;
+    selection-background-color: #e4dcfb;
+    selection-color: #ffffff;
+    outline: none;
+}
+
+QCheckBox,
+QRadioButton
+{
+    background: transparent;
+    color: #1d2430;
+}
+
+QCheckBox::indicator,
+QRadioButton::indicator
+{
+    background-color: #ffffff;
+    border: 1px solid #aab3c2;
+}
+
+QCheckBox::indicator
+{
+    border-radius: 4px;
+}
+
+QRadioButton::indicator
+{
+    border-radius: 8px;
+}
+
+QCheckBox::indicator:hover,
+QRadioButton::indicator:hover
+{
+    border-color: #512bd4;
+}
+
+QCheckBox::indicator:checked
+{
+    background-color: #512bd4;
+    border-color: #512bd4;
+    image: url(:/generated/check2-on-accent-light.svg);
+}
+
+QRadioButton::indicator:checked
+{
+    background-color: #512bd4;
+    border: 4px solid #ffffff;
+}
+
+QGroupBox
+{
+    background-color: #ffffff;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+}
+
+QGroupBox::title
+{
+    color: #1d2430;
+    font-weight: 600;
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+}
+
+/* --------------------------------------------------------------------------
+   Number spinner (a composite; see widgets/numberSpinner.h)
+   -------------------------------------------------------------------------- */
+
+#numberSpinner
+{
+    background-color: #ffffff;
+    border: 1px solid #c8cfda;
+    border-radius: 6px;
+}
+
+#numberSpinnerDisplay
+{
+    background: transparent;
+    border: none;
+    color: #1d2430;
+}
+
+#numberSpinnerButtons
+{
+    background: transparent;
+    border-left: 1px solid #c8cfda;
+}
+
+#numberSpinnerBtnUp,
+#numberSpinnerBtnDown
+{
+    background-color: #f2f4f7;
+    border: none;
+    border-radius: 0px;
+}
+
+#numberSpinnerBtnUp:hover,
+#numberSpinnerBtnDown:hover
+{
+    background-color: #e4e8ef;
+}
+
+#numberSpinnerBtnUp:disabled,
+#numberSpinnerBtnDown:disabled
+{
+    background-color: #f2f4f7;
+}
+
+/* --------------------------------------------------------------------------
+   Output log
+   -------------------------------------------------------------------------- */
+
+#operationLog
+{
+    background-color: #f6f7f9;
+    border-top: 1px solid #dfe3ea;
+}
+
+#operationLogView
+{
+    background-color: #fbfcfd;
+    color: #2b3340;
+    border: 1px solid #dfe3ea;
+    border-radius: 8px;
+    font-family: "monospace";
+    font-size: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Banner and toast
+   -------------------------------------------------------------------------- */
+
+#infoBanner
+{
+    background-color: #fff8e1;
+    border: 1px solid #e5c76b;
+    border-radius: 8px;
+}
+
+#infoBannerIcon
+{
+    color: #a5761a;
+    font-size: 15px;
+}
+
+#infoBannerText
+{
+    color: #5c4a1e;
+}
+
+#infoBannerDismiss
+{
+    background: transparent;
+    border: none;
+    color: #8a7a4e;
+}
+
+#infoBannerDismiss:hover
+{
+    color: #ffffff;
+}
+
+#toastNotification
+{
+    background-color: #ffffff;
+    border: 1px solid #c8cfda;
+    border-radius: 8px;
+    color: #1d2430;
+}
+
+#toastCloseBtn
+{
+    background: transparent;
+    border: none;
+    color: #5b6472;
+}
+
+#toastCloseBtn:hover
+{
+    color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   Scrollbars
+   -------------------------------------------------------------------------- */
+
+QScrollBar:vertical,
+QScrollBar:horizontal
+{
+    background: transparent;
+    border: none;
+}
+
+QScrollBar::handle:vertical,
+QScrollBar::handle:horizontal
+{
+    background-color: #c8cfda;
+    border-radius: 5px;
+}
+
+QScrollBar::handle:vertical:hover,
+QScrollBar::handle:horizontal:hover
+{
+    background-color: #aab3c2;
+}
+
+QScrollBar::add-line,
+QScrollBar::sub-line
+{
+    height: 0px;
+    width: 0px;
+}
+
+QScrollBar::add-page,
+QScrollBar::sub-page
+{
+    background: transparent;
+}
+
+QScrollArea,
+#aboutBlurbScroll,
+#aboutBlurbScroll > QWidget > QWidget
+{
+    background: transparent;
+    border: none;
+}

@@ -1,0 +1,255 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write   # needed to create releases and upload assets
+
+jobs:
+  build-native:
+    name: Build Native (Ubuntu)
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6 and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build \
+            qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools \
+            libgl1-mesa-dev jq
+
+      - name: Configure
+        run: cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      # The tarball is a staged install tree rather than a bare binary: the
+      # app looks for dotnet-install.sh next to itself, and shipping only the
+      # executable would leave it falling back to the embedded copy every run.
+      - name: Package tarball
+        run: |
+          cmake --install build --prefix "${GITHUB_WORKSPACE}/stage/usr"
+          tar -czf dotnet-manager-linux-x86_64.tar.gz -C stage usr
+
+      - name: Upload tarball artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-tarball
+          path: dotnet-manager-linux-x86_64.tar.gz
+
+  build-flatpak:
+    name: Build Flatpak (Ubuntu)
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Flatpak tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+
+      - name: Add flathub remote
+        run: |
+          flatpak remote-add --user --if-not-exists flathub \
+            https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Resolve latest KDE runtime version
+        id: kde
+        run: |
+          latest=$(flatpak remote-ls --user --runtime --columns=ref flathub \
+            | grep "^runtime/org.kde.Platform/x86_64/" \
+            | sed 's|runtime/org.kde.Platform/x86_64/||' \
+            | grep -E '^[0-9]+\.[0-9]+$' \
+            | sort -V \
+            | tail -1)
+          if [[ -z "$latest" ]]; then
+            echo "::error::Could not resolve the latest org.kde.Platform version from Flathub."
+            exit 1
+          fi
+          echo "Resolved KDE runtime version: $latest"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Patch manifest runtime-version
+        run: |
+          sed -i "s/^runtime-version:.*/runtime-version: '${{ steps.kde.outputs.version }}'/" \
+            io.github.wheat32.DotnetManager.yml
+
+      - name: Install KDE runtime and SDK
+        run: |
+          flatpak install --user --noninteractive flathub \
+            org.kde.Platform/x86_64/${{ steps.kde.outputs.version }} \
+            org.kde.Sdk/x86_64/${{ steps.kde.outputs.version }}
+
+      - name: Build Flatpak
+        run: |
+          flatpak-builder \
+            --force-clean \
+            --repo=.flatpak-repo \
+            .flatpak-build \
+            io.github.wheat32.DotnetManager.yml
+
+      - name: Export bundle
+        run: |
+          flatpak build-bundle \
+            .flatpak-repo \
+            io.github.wheat32.DotnetManager.flatpak \
+            io.github.wheat32.DotnetManager
+
+      - name: Upload Flatpak artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-bundle
+          path: io.github.wheat32.DotnetManager.flatpak
+
+  build-appimage:
+    name: Build AppImage (Ubuntu)
+    # Pinned to 24.04 rather than the newest image: an AppImage inherits the
+    # glibc of the machine that built it, so building on the oldest supported
+    # runner is what makes it run anywhere.
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build \
+            qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools \
+            qt6-wayland qt6-wayland-dev \
+            libgl1-mesa-dev libwayland-dev pkg-config \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-render0 \
+            libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 \
+            libxcb-xinerama0 libxcb-xkb1 libx11-xcb1 \
+            python3 wget file binutils
+
+      - name: Build AppImage
+        run: |
+          chmod +x build-appimage.sh
+          ./build-appimage.sh
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+
+      - name: Smoke test the AppImage
+        run: |
+          chmod +x dist/*.AppImage
+          APPIMAGE=$(ls dist/*.AppImage)
+          "${APPIMAGE}" --version
+        env:
+          QT_QPA_PLATFORM: offscreen
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: dist/*.AppImage
+
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-26.04
+    needs: [build-native, build-flatpak, build-appimage]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install jq
+        run: sudo apt-get install -y jq
+
+      - name: Read version
+        id: tag
+        run: |
+          VERSION=$(jq -r '.app_version' src/version.json)
+          PRERELEASE=$(jq -r '.prerelease' src/version.json)
+          echo "VERSION=$VERSION"       >> "$GITHUB_OUTPUT"
+          echo "TAG=v$VERSION"          >> "$GITHUB_OUTPUT"
+          echo "NAME=v$VERSION"         >> "$GITHUB_OUTPUT"
+          echo "PRERELEASE=$PRERELEASE" >> "$GITHUB_OUTPUT"
+
+      - name: Download native tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: native-tarball
+
+      - name: Download Flatpak bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: flatpak-bundle
+
+      - name: Download AppImage
+        uses: actions/download-artifact@v4
+        with:
+          name: appimage
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.TAG }}
+          name: ${{ steps.tag.outputs.NAME }}
+          prerelease: ${{ steps.tag.outputs.PRERELEASE }}
+          body: |
+            Automated release built from commit ${{ github.sha }}.
+
+            **Commit message:** ${{ github.event.head_commit.message }}
+
+            ## Downloads
+
+            | File | Description |
+            |------|-------------|
+            | `dotnet-manager-${{ steps.tag.outputs.VERSION }}-x86_64.AppImage` | AppImage - runs anywhere, no install needed |
+            | `dotnet-manager-linux-x86_64.tar.gz` | Native build; extract over `/usr` or a prefix of your choice |
+            | `io.github.wheat32.DotnetManager.flatpak` | Flatpak bundle |
+
+            ### Requirements
+
+            .NET Manager installs into `/usr/share/dotnet`, which needs administrator
+            rights. It asks for them through **pkexec**, so polkit must be installed
+            (`polkit` on Arch, `policykit-1` on Debian and Ubuntu). The app itself never
+            needs to be run as root.
+
+            ### AppImage
+
+            ```bash
+            chmod +x dotnet-manager-${{ steps.tag.outputs.VERSION }}-x86_64.AppImage
+            ./dotnet-manager-${{ steps.tag.outputs.VERSION }}-x86_64.AppImage
+            ```
+
+            ### Native
+
+            ```bash
+            tar -xzf dotnet-manager-linux-x86_64.tar.gz -C /tmp
+            sudo cp -r /tmp/usr /
+            dotnet-manager
+            ```
+
+            ### Flatpak
+
+            The Flatpak manages the host's .NET installation through `flatpak-spawn --host`,
+            so it needs the `org.freedesktop.Flatpak` permission its manifest requests.
+
+            ```bash
+            flatpak install io.github.wheat32.DotnetManager.flatpak
+            flatpak run io.github.wheat32.DotnetManager
+            ```
+
+            > See the [README](https://github.com/${{ github.repository }}/blob/main/README.md)
+            > for requirements and usage.
+          files: |
+            dotnet-manager-${{ steps.tag.outputs.VERSION }}-x86_64.AppImage
+            dotnet-manager-linux-x86_64.tar.gz
+            io.github.wheat32.DotnetManager.flatpak
+          make_latest: true
