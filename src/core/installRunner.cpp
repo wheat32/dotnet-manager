@@ -127,8 +127,17 @@ InstallRunner::InstallRunner(QObject* parent)
 
 QString InstallRunner::bundledScriptPath()
 {
-    // A copy installed next to the binary is preferred: it lives on a path the
-    // user cannot write to, so handing it to root involves no staging step.
+    // Inside an AppImage the whole tree lives on a FUSE mount made with
+    // user_id=<caller> and no allow_other, so root cannot read a single byte
+    // of it. Handing pkexec a script from there fails with a permission error
+    // *after* the user has already authenticated, which is about the worst
+    // moment to discover it - so the AppDir copy is rejected outright and the
+    // embedded copy gets extracted somewhere root can actually reach.
+    const QString appDir = qEnvironmentVariable("APPDIR");
+
+    // A copy installed next to the binary is otherwise preferred: it lives on
+    // a path the user cannot write to, so handing it to root involves no
+    // staging step.
     const QString prefix =
         QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/.."));
     const QStringList candidates = {
@@ -141,10 +150,20 @@ QString InstallRunner::bundledScriptPath()
     for (const QString& candidate : candidates)
     {
         const QFileInfo info(candidate);
-        if (info.isFile() && info.isExecutable())
+        if (info.isFile() == false || info.isExecutable() == false)
         {
-            return info.absoluteFilePath();
+            continue;
         }
+
+        const QString resolved = info.absoluteFilePath();
+        if (appDir.isEmpty() == false && resolved.startsWith(appDir))
+        {
+            DBG_INSTALL(QStringLiteral("Ignoring %1: inside the AppImage mount, "
+                                       "which root cannot read")
+                            .arg(resolved));
+            continue;
+        }
+        return resolved;
     }
 
     return {};
