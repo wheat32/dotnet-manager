@@ -1,6 +1,9 @@
 #pragma once
 
+#include <QList>
 #include <QMainWindow>
+
+#include "core/installRunner.h"
 
 class AvailablePanel;
 class InstallRunner;
@@ -11,7 +14,6 @@ class WorkloadManager;
 class WorkloadsPanel;
 class QSplitter;
 class QTabWidget;
-struct InstallRequest;
 struct InstalledComponent;
 
 // ---------------------------------------------------------------------------
@@ -49,7 +51,9 @@ private:
     // it is showing: the install root and whether the output pane exists.
     void applySettings();
 
-    void handleInstallRequest(const InstallRequest& request);
+    void handleInstallRequest(const QList<InstallRequest>& requests, bool preconfirmed);
+    // Starts the next queued install, or reports the batch finished.
+    void startNextQueued();
     void handleRemoveRequest(const InstalledComponent& component);
     void handleSetDefaultRequest(const InstalledComponent& component);
     void handleClearDefaultRequest();
@@ -69,6 +73,13 @@ private:
     AvailablePanel* m_availablePanel = nullptr;
     WorkloadsPanel* m_workloadsPanel = nullptr;
     OperationLog* m_log = nullptr;
+
+    // Installs run one at a time: they all write into the same .NET root, and
+    // a second polkit prompt on top of a running install is not something a
+    // user can reason about.
+    QList<InstallRequest> m_installQueue;
+    int m_queueTotal = 0;
+    int m_queueFailures = 0;
 
     ReleaseCatalog* m_catalog = nullptr;
     InstallRunner* m_installer = nullptr;

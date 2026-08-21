@@ -138,6 +138,8 @@ set(SOURCES
         core/packageManager.cpp
         core/releaseCatalog.h
         core/releaseCatalog.cpp
+        core/updatePlan.h
+        core/updatePlan.cpp
         core/workloadManager.h
         core/workloadManager.cpp
         panels/availablePanel.h
@@ -152,6 +154,8 @@ set(SOURCES
         dialogs/setDefaultDialog.cpp
         dialogs/settingsDialog.h
         dialogs/settingsDialog.cpp
+        dialogs/updatePlanDialog.h
+        dialogs/updatePlanDialog.cpp
         widgets/elidaLabel.h
         widgets/infoBanner.h
         widgets/numberSpinner.h

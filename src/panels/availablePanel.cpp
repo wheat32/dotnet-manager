@@ -2,7 +2,9 @@
 
 #include "../appConfig.h"
 #include "../core/dotnetPaths.h"
+#include "../core/packageManager.h"
 #include "../iconUtils.h"
+#include "../dialogs/updatePlanDialog.h"
 #include "../themeManager.h"
 
 #include <QCheckBox>
@@ -25,7 +27,7 @@ constexpr int COLUMN_COUNT = 4;
 
 constexpr int SUPPORT_COLUMN_WIDTH = 250;
 constexpr int RELEASED_COLUMN_WIDTH = 110;
-constexpr int STATE_COLUMN_WIDTH = 110;
+constexpr int STATE_COLUMN_WIDTH = 180;
 constexpr int ROW_ICON_PIXELS = 14;
 
 // Row payload. A channel row carries its key and nothing else; a release row
@@ -47,9 +49,10 @@ constexpr int FILTER_ALL = 0;
 constexpr int FILTER_SDK = 1;
 constexpr int FILTER_RUNTIME = 2;
 
-QString installedKeyFor(const QString& frameworkName, const QString& version)
+bool sameComponent(const InstalledComponent& component, const ComponentKind kind,
+                   const QString& frameworkName)
 {
-    return frameworkName + QLatin1Char('|') + version;
+    return component.kind == kind && component.frameworkName == frameworkName;
 }
 } // namespace
 
@@ -192,20 +195,17 @@ void AvailablePanel::buildUi()
     QHBoxLayout* buttons = new QHBoxLayout();
     buttons->addStretch(1);
 
+    m_updateAll = new QPushButton(tr("Update everything"), this);
+    connect(m_updateAll, &QPushButton::clicked, this,
+            [this] { confirmUpdateEverything(); });
+    buttons->addWidget(m_updateAll);
+
     m_install = new QPushButton(tr("Install"), this);
     m_install->setObjectName(QStringLiteral("primaryButton"));
     connect(m_install, &QPushButton::clicked, this, [this] {
-        const QTreeWidgetItem* item = m_tree->currentItem();
-        if (item == nullptr) return;
-
-        InstallRequest request;
-        request.kind = static_cast<ComponentKind>(
-            item->data(COLUMN_NAME, COMPONENT_KIND_ROLE).toInt());
-        request.frameworkName = item->data(COLUMN_NAME, FRAMEWORK_ROLE).toString();
-        request.version = item->data(COLUMN_NAME, VERSION_ROLE).toString();
-        request.channel = item->data(COLUMN_NAME, CHANNEL_KEY_ROLE).toString();
-        request.quality = item->data(COLUMN_NAME, QUALITY_ROLE).toString();
-        emit installRequested(request);
+        const QList<InstallRequest> requests = requestsForCurrentRow();
+        if (requests.isEmpty()) return;
+        emit installRequested(requests, false);
     });
     buttons->addWidget(m_install);
 
@@ -237,13 +237,214 @@ void AvailablePanel::refresh(const bool forceRefresh)
 
 void AvailablePanel::setInstalledVersions(const QList<InstalledComponent>& components)
 {
-    m_installedKeys.clear();
-    for (const InstalledComponent& component : components)
-    {
-        m_installedKeys.insert(
-            installedKeyFor(component.frameworkName, component.version.toString()));
-    }
+    m_installed = components;
     rebuildTree();
+}
+
+const InstalledComponent* AvailablePanel::installedExact(const ComponentKind kind,
+                                                         const QString& frameworkName,
+                                                         const DotnetVersion& version) const
+{
+    for (const InstalledComponent& component : m_installed)
+    {
+        if (sameComponent(component, kind, frameworkName) && component.version == version)
+        {
+            return &component;
+        }
+    }
+    return nullptr;
+}
+
+DotnetVersion AvailablePanel::newestInstalledIn(const QString& channelKey,
+                                                const ComponentKind kind,
+                                                const QString& frameworkName) const
+{
+    DotnetVersion newest;
+    for (const InstalledComponent& component : m_installed)
+    {
+        if (sameComponent(component, kind, frameworkName) == false)
+        {
+            continue;
+        }
+        if (component.version.channelKey() != channelKey)
+        {
+            continue;
+        }
+        if (newest.isValid() == false || component.version > newest)
+        {
+            newest = component.version;
+        }
+    }
+    return newest;
+}
+
+QList<InstalledComponent> AvailablePanel::installedIn(const QString& channelKey) const
+{
+    QList<InstalledComponent> found;
+    for (const InstalledComponent& component : m_installed)
+    {
+        if (component.version.channelKey() == channelKey)
+        {
+            found.append(component);
+        }
+    }
+    return found;
+}
+
+const ReleaseChannel* AvailablePanel::channelFor(const QString& channelKey) const
+{
+    for (const ReleaseChannel& channel : m_channels)
+    {
+        if (channel.channelKey == channelKey)
+        {
+            return &channel;
+        }
+    }
+    return nullptr;
+}
+
+DotnetVersion AvailablePanel::latestPublished(const ReleaseChannel& channel,
+                                              const ComponentKind kind) const
+{
+    // The ASP.NET Core runtime ships with the same version number as the .NET
+    // runtime in every release, so the index's single latest-runtime covers
+    // both frameworks.
+    return kind == ComponentKind::Sdk ? channel.latestSdk : channel.latestRuntime;
+}
+
+QString AvailablePanel::channelStatus(const ReleaseChannel& channel) const
+{
+    const QList<InstalledComponent> installed = installedIn(channel.channelKey);
+    if (installed.isEmpty())
+    {
+        return tr("Not installed");
+    }
+
+    bool behind = false;
+    bool anyOurs = false;
+
+    for (const InstalledComponent& component : installed)
+    {
+        if (component.isPackageManaged() == false)
+        {
+            anyOurs = true;
+        }
+
+        const DotnetVersion latest = latestPublished(channel, component.kind);
+        const DotnetVersion newestHere =
+            newestInstalledIn(channel.channelKey, component.kind, component.frameworkName);
+        if (latest.isValid() && newestHere.isValid() && latest > newestHere)
+        {
+            behind = true;
+        }
+    }
+
+    if (behind == false)
+    {
+        return tr("Up to date");
+    }
+    if (anyOurs)
+    {
+        return tr("Update available");
+    }
+    // A newer build exists, but everything here belongs to the package
+    // manager, so this app is not the thing that can install it.
+    return tr("Update via %1").arg(PackageManager::detect().displayName);
+}
+
+QString AvailablePanel::releaseStatus(const AvailableRelease& release) const
+{
+    const QString framework =
+        release.kind == ComponentKind::Sdk ? QString() : release.frameworkName;
+
+    const InstalledComponent* exact = installedExact(release.kind, framework, release.version);
+    if (exact != nullptr)
+    {
+        return exact->isPackageManaged() ? tr("Package manager") : tr("Installed");
+    }
+
+    const DotnetVersion newest =
+        newestInstalledIn(release.channelKey, release.kind, framework);
+    if (newest.isValid() == false)
+    {
+        return {};
+    }
+    return release.version > newest ? tr("Newer") : tr("Older");
+}
+
+AvailablePanel::RowAction AvailablePanel::actionForCurrentRow() const
+{
+    const QTreeWidgetItem* item = m_tree->currentItem();
+    if (item == nullptr)
+    {
+        return RowAction::None;
+    }
+
+    const int rowKind = item->data(COLUMN_NAME, ROW_KIND_ROLE).toInt();
+    const QString channelKey = item->data(COLUMN_NAME, CHANNEL_KEY_ROLE).toString();
+
+    if (rowKind == ROW_KIND_CHANNEL)
+    {
+        const ReleaseChannel* channel = channelFor(channelKey);
+        if (channel == nullptr)
+        {
+            return RowAction::None;
+        }
+
+        const QList<InstalledComponent> installed = installedIn(channelKey);
+        if (installed.isEmpty())
+        {
+            return RowAction::Install;
+        }
+
+        for (const InstalledComponent& component : installed)
+        {
+            if (component.isPackageManaged())
+            {
+                continue;
+            }
+            const DotnetVersion latest = latestPublished(*channel, component.kind);
+            if (latest.isValid() && latest > component.version)
+            {
+                return RowAction::Update;
+            }
+        }
+        return RowAction::None;
+    }
+
+    if (rowKind != ROW_KIND_RELEASE)
+    {
+        return RowAction::None;
+    }
+
+    // A daily build has no version to compare against, so it is always just
+    // an install.
+    const QString versionText = item->data(COLUMN_NAME, VERSION_ROLE).toString();
+    if (versionText.isEmpty())
+    {
+        return RowAction::Install;
+    }
+
+    const ComponentKind kind =
+        static_cast<ComponentKind>(item->data(COLUMN_NAME, COMPONENT_KIND_ROLE).toInt());
+    const QString framework = item->data(COLUMN_NAME, FRAMEWORK_ROLE).toString();
+    const DotnetVersion version(versionText);
+
+    const InstalledComponent* exact = installedExact(kind, framework, version);
+    if (exact != nullptr)
+    {
+        // Reinstalling over a packaged version would rewrite files the
+        // package manager owns and desynchronize its database - the same
+        // reason removal refuses to touch them.
+        return exact->isPackageManaged() ? RowAction::None : RowAction::Reinstall;
+    }
+
+    const DotnetVersion newest = newestInstalledIn(channelKey, kind, framework);
+    if (newest.isValid() == false)
+    {
+        return RowAction::Install;
+    }
+    return version > newest ? RowAction::Update : RowAction::Downgrade;
 }
 
 bool AvailablePanel::passesFilter(const AvailableRelease& release) const
@@ -334,6 +535,7 @@ void AvailablePanel::rebuildTree() const
         channelItem->setText(COLUMN_RELEASED, channel.latestReleaseDate.isValid()
                                                   ? channel.latestReleaseDate.toString(Qt::ISODate)
                                                   : QString());
+        channelItem->setText(COLUMN_STATE, channelStatus(channel));
         channelItem->setData(COLUMN_NAME, ROW_KIND_ROLE, ROW_KIND_CHANNEL);
         channelItem->setData(COLUMN_NAME, CHANNEL_KEY_ROLE, channel.channelKey);
         channelItem->setSizeHint(COLUMN_NAME, QSize(0, theme.metrics().tableRowHeight));
@@ -439,13 +641,11 @@ void AvailablePanel::populateChannel(QTreeWidgetItem* channelItem, const QString
             row->setText(COLUMN_SUPPORT, tr("Security fixes"));
         }
 
-        const bool installed = m_installedKeys.contains(
-            installedKeyFor(release.kind == ComponentKind::Sdk ? QString() : release.frameworkName,
-                            release.version.toString()));
-        if (installed)
+        const QString status = releaseStatus(release);
+        row->setText(COLUMN_STATE, status);
+        if (status == tr("Installed") || status == tr("Package manager"))
         {
             row->setIcon(COLUMN_STATE, installedIcon);
-            row->setText(COLUMN_STATE, tr("Installed"));
         }
 
         row->setData(COLUMN_NAME, ROW_KIND_ROLE, ROW_KIND_RELEASE);
@@ -458,10 +658,267 @@ void AvailablePanel::populateChannel(QTreeWidgetItem* channelItem, const QString
     }
 }
 
-void AvailablePanel::updateButtons() const
+QList<InstallRequest> AvailablePanel::requestsForCurrentRow() const
 {
     const QTreeWidgetItem* item = m_tree->currentItem();
-    const bool installable =
-        item != nullptr && item->data(COLUMN_NAME, ROW_KIND_ROLE).toInt() == ROW_KIND_RELEASE;
-    m_install->setEnabled(installable);
+    if (item == nullptr)
+    {
+        return {};
+    }
+
+    const int rowKind = item->data(COLUMN_NAME, ROW_KIND_ROLE).toInt();
+    const QString channelKey = item->data(COLUMN_NAME, CHANNEL_KEY_ROLE).toString();
+
+    if (rowKind == ROW_KIND_RELEASE)
+    {
+        InstallRequest request;
+        request.kind = static_cast<ComponentKind>(
+            item->data(COLUMN_NAME, COMPONENT_KIND_ROLE).toInt());
+        request.frameworkName = item->data(COLUMN_NAME, FRAMEWORK_ROLE).toString();
+        request.version = item->data(COLUMN_NAME, VERSION_ROLE).toString();
+        request.channel = channelKey;
+        request.quality = item->data(COLUMN_NAME, QUALITY_ROLE).toString();
+        return {request};
+    }
+
+    if (rowKind != ROW_KIND_CHANNEL)
+    {
+        return {};
+    }
+
+    const ReleaseChannel* channel = channelFor(channelKey);
+    if (channel == nullptr)
+    {
+        return {};
+    }
+
+    const QList<InstalledComponent> installed = installedIn(channelKey);
+    if (installed.isEmpty())
+    {
+        // Nothing from this channel is on disk, so there is nothing to bring
+        // up to date - the useful action is to install its newest SDK.
+        InstallRequest request;
+        request.kind = ComponentKind::Sdk;
+        request.version = channel->latestSdk.toString();
+        request.channel = channelKey;
+        return {request};
+    }
+
+    QList<InstallRequest> requests;
+    for (const InstalledComponent& component : installed)
+    {
+        if (component.isPackageManaged())
+        {
+            continue;
+        }
+
+        const DotnetVersion latest = latestPublished(*channel, component.kind);
+        if (latest.isValid() == false || latest <= component.version)
+        {
+            continue;
+        }
+
+        // One request per component kind, not per installed version: two
+        // installed SDKs in the same channel both update to the same build.
+        InstallRequest request;
+        request.kind = component.kind;
+        request.frameworkName = component.frameworkName;
+        request.version = latest.toString();
+        request.channel = channelKey;
+
+        bool alreadyQueued = false;
+        for (const InstallRequest& queued : requests)
+        {
+            if (queued.kind == request.kind && queued.frameworkName == request.frameworkName
+                && queued.version == request.version)
+            {
+                alreadyQueued = true;
+                break;
+            }
+        }
+        if (alreadyQueued == false)
+        {
+            requests.append(request);
+        }
+    }
+    return requests;
+}
+
+UpdatePlan AvailablePanel::buildUpdateEverythingPlan() const
+{
+    UpdatePlan plan;
+
+    for (const InstalledComponent& component : m_installed)
+    {
+        const QString channelKey = component.version.channelKey();
+        const ReleaseChannel* channel = channelFor(channelKey);
+
+        PlannedChange change;
+        change.current = component;
+
+        if (component.isPackageManaged())
+        {
+            change.skipReason = tr("owned by %1 - update it with %2")
+                                    .arg(component.owningPackage,
+                                         PackageManager::detect().displayName);
+            plan.append(change);
+            continue;
+        }
+
+        if (channel == nullptr)
+        {
+            change.skipReason = tr("channel %1 is not in the release index").arg(channelKey);
+            plan.append(change);
+            continue;
+        }
+
+        const DotnetVersion latest = latestPublished(*channel, component.kind);
+        if (latest.isValid() == false)
+        {
+            change.skipReason = tr("no published version");
+            plan.append(change);
+            continue;
+        }
+
+        // Only the newest of a kind in a channel is worth updating; an older
+        // side-by-side copy updating to the same build would be a duplicate.
+        const DotnetVersion newestHere =
+            newestInstalledIn(channelKey, component.kind, component.frameworkName);
+        if (component.version < newestHere)
+        {
+            continue;
+        }
+
+        if (latest <= component.version)
+        {
+            change.skipReason = tr("already up to date");
+            plan.append(change);
+            continue;
+        }
+
+        change.target = latest;
+        change.request.kind = component.kind;
+        change.request.frameworkName = component.frameworkName;
+        change.request.version = latest.toString();
+        change.request.channel = channelKey;
+        plan.append(change);
+    }
+
+    // Actionable rows first, so the dialog opens on what will actually happen.
+    std::stable_sort(plan.begin(), plan.end(),
+                     [](const PlannedChange& left, const PlannedChange& right) {
+                         return left.isActionable() && right.isActionable() == false;
+                     });
+    return plan;
+}
+
+void AvailablePanel::confirmUpdateEverything()
+{
+    const UpdatePlan plan = buildUpdateEverythingPlan();
+
+    UpdatePlanDialog dialog(plan, this);
+    if (dialog.exec() != QDialog::Accepted)
+    {
+        return;
+    }
+
+    QList<InstallRequest> requests;
+    for (const PlannedChange& change : plan)
+    {
+        if (change.isActionable())
+        {
+            requests.append(change.request);
+        }
+    }
+
+    if (requests.isEmpty() == false)
+    {
+        emit installRequested(requests, true);
+    }
+}
+
+QString AvailablePanel::disabledReason() const
+{
+    const QTreeWidgetItem* item = m_tree->currentItem();
+    if (item == nullptr)
+    {
+        return {};
+    }
+
+    const int rowKind = item->data(COLUMN_NAME, ROW_KIND_ROLE).toInt();
+    const QString channelKey = item->data(COLUMN_NAME, CHANNEL_KEY_ROLE).toString();
+
+    if (rowKind == ROW_KIND_RELEASE)
+    {
+        const ComponentKind kind =
+            static_cast<ComponentKind>(item->data(COLUMN_NAME, COMPONENT_KIND_ROLE).toInt());
+        const QString framework = item->data(COLUMN_NAME, FRAMEWORK_ROLE).toString();
+        const DotnetVersion version(item->data(COLUMN_NAME, VERSION_ROLE).toString());
+
+        const InstalledComponent* exact = installedExact(kind, framework, version);
+        if (exact != nullptr && exact->isPackageManaged())
+        {
+            return tr("This version belongs to the %1 package. Installing over it would leave "
+                      "%2 describing files it no longer controls.")
+                .arg(exact->owningPackage, PackageManager::detect().displayName);
+        }
+        return {};
+    }
+
+    if (rowKind != ROW_KIND_CHANNEL)
+    {
+        return {};
+    }
+
+    const QList<InstalledComponent> installed = installedIn(channelKey);
+    bool anyOurs = false;
+    for (const InstalledComponent& component : installed)
+    {
+        if (component.isPackageManaged() == false)
+        {
+            anyOurs = true;
+            break;
+        }
+    }
+
+    if (installed.isEmpty() == false && anyOurs == false)
+    {
+        return tr("Everything installed from this channel belongs to your package manager. "
+                  "Update it with %1.").arg(PackageManager::detect().displayName);
+    }
+    return tr("Everything this app installed from this channel is already up to date.");
+}
+
+void AvailablePanel::updateButtons() const
+{
+    const RowAction action = actionForCurrentRow();
+
+    switch (action)
+    {
+        case RowAction::Install:
+            m_install->setText(tr("Install"));
+            break;
+
+        case RowAction::Reinstall:
+            m_install->setText(tr("Reinstall"));
+            break;
+
+        case RowAction::Update:
+            m_install->setText(tr("Update"));
+            break;
+
+        case RowAction::Downgrade:
+            m_install->setText(tr("Downgrade"));
+            break;
+
+        case RowAction::None:
+            m_install->setText(tr("Install"));
+            break;
+    }
+
+    m_install->setEnabled(action != RowAction::None);
+
+    m_install->setToolTip(action == RowAction::None ? disabledReason() : QString());
+
+    m_updateAll->setEnabled(m_channels.isEmpty() == false && m_installed.isEmpty() == false);
 }

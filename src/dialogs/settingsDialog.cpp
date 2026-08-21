@@ -143,25 +143,6 @@ QWidget* SettingsDialog::buildCatalogSection()
     QGroupBox* box = new QGroupBox(tr("Available versions"), this);
     QFormLayout* form = new QFormLayout(box);
 
-    m_showPrereleases = new ToggleWithStatus(box);
-    form->addRow(tr("Show pre-releases"), m_showPrereleases);
-    form->addRow(QString(), hint(tr("Preview and release-candidate builds. Microsoft supports "
-                                    "these for evaluation only, not for production."),
-                                 box));
-
-    m_showDailyBuilds = new ToggleWithStatus(box);
-    form->addRow(tr("Show daily builds"), m_showDailyBuilds);
-    form->addRow(QString(), hint(tr("The newest build published on a channel, with no testing "
-                                    "behind it. A daily build has no fixed version number, so "
-                                    "each channel offers one row rather than a list."),
-                                 box));
-
-    m_showUnsupported = new ToggleWithStatus(box);
-    form->addRow(tr("Show out-of-support channels"), m_showUnsupported);
-    form->addRow(QString(), hint(tr("Channels past their end-of-life date. They receive no "
-                                    "security fixes."),
-                                 box));
-
     m_cacheHours = new NumberSpinner(box);
     m_cacheHours->setRange(MIN_CACHE_HOURS, MAX_CACHE_HOURS);
     m_cacheHours->setTextWidth(WIDE_SPINNER_PIXELS);
@@ -171,21 +152,6 @@ QWidget* SettingsDialog::buildCatalogSection()
                                     "fetch it. The refresh button ignores the cache either way."),
                                  box));
 
-    connect(m_showPrereleases, &ToggleWithStatus::toggled, this, [this](const bool on) {
-        if (m_loading) return;
-        AppConfig::instance().setShowPrereleases(on);
-        emit settingsChanged();
-    });
-    connect(m_showDailyBuilds, &ToggleWithStatus::toggled, this, [this](const bool on) {
-        if (m_loading) return;
-        AppConfig::instance().setShowDailyBuilds(on);
-        emit settingsChanged();
-    });
-    connect(m_showUnsupported, &ToggleWithStatus::toggled, this, [this](const bool on) {
-        if (m_loading) return;
-        AppConfig::instance().setShowUnsupported(on);
-        emit settingsChanged();
-    });
     connect(m_cacheHours, &NumberSpinner::valueChanged, this, [this](const int value) {
         if (m_loading) return;
         AppConfig::instance().setCatalogCacheHours(value);
@@ -332,9 +298,6 @@ void SettingsDialog::loadValues()
     m_theme->setCurrentIndex(m_theme->findData(static_cast<int>(config.theme())));
     m_density->setCurrentIndex(qMax(0, m_density->findData(config.densityKey())));
 
-    m_showPrereleases->setOn(config.showPrereleases(), false);
-    m_showDailyBuilds->setOn(config.showDailyBuilds(), false);
-    m_showUnsupported->setOn(config.showUnsupported(), false);
     m_cacheHours->setValue(config.catalogCacheHours());
 
     m_confirmBeforeInstall->setOn(config.confirmBeforeInstall(), false);

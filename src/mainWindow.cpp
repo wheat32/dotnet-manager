@@ -232,12 +232,31 @@ void MainWindow::endOperation(const bool ok, const QString& message)
     // part of a version before giving up.
     refreshInstalledViews();
 
-    if (ok)
+    if (ok == false)
     {
-        ToastNotification::popup(this, message);
+        ++m_queueFailures;
+        // One failure does not say the rest would fail too, but continuing to
+        // prompt for a root password after something went wrong is worse than
+        // stopping and letting the user read the log.
+        const bool hadQueue = m_installQueue.isEmpty() == false;
+        m_installQueue.clear();
+
+        QMessageBox::warning(this, tr("Operation failed"),
+                             hadQueue ? message + QLatin1Char('\n') + QLatin1Char('\n')
+                                            + tr("The remaining updates were not started.")
+                                      : message);
+        m_queueTotal = 0;
         return;
     }
-    QMessageBox::warning(this, tr("Operation failed"), message);
+
+    // A queued batch reports once at the end rather than per item.
+    if (m_queueTotal > 1 || m_installQueue.isEmpty() == false)
+    {
+        startNextQueued();
+        return;
+    }
+
+    ToastNotification::popup(this, message);
 }
 
 void MainWindow::setOperationInProgress(const bool running) const
@@ -317,26 +336,70 @@ void MainWindow::setOutputOpen(const bool open)
     applySettings();
 }
 
-void MainWindow::handleInstallRequest(const InstallRequest& request)
+void MainWindow::handleInstallRequest(const QList<InstallRequest>& requests,
+                                      const bool preconfirmed)
 {
-    if (ensureIdle() == false)
+    if (requests.isEmpty() || ensureIdle() == false)
     {
         return;
     }
 
-    if (AppConfig::instance().confirmBeforeInstall())
+    // preconfirmed means a dialog has already listed every version involved.
+    // Otherwise ask - and for a batch, name what is in it, because "Update"
+    // on a channel row can cover an SDK and two runtimes at once.
+    const bool needsConfirmation =
+        preconfirmed == false
+        && (requests.size() > 1 || AppConfig::instance().confirmBeforeInstall());
+
+    if (needsConfirmation)
     {
-        const QMessageBox::StandardButton answer = QMessageBox::question(
-            this, tr("Install"),
-            tr("Install %1 into %2?").arg(request.describe(), DotnetPaths::installRoot()),
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+        QStringList lines;
+        for (const InstallRequest& request : requests)
+        {
+            lines << QStringLiteral("- ") + request.describe();
+        }
+
+        const QString question =
+            requests.size() == 1
+                ? tr("Install %1 into %2?")
+                      .arg(requests.first().describe(), DotnetPaths::installRoot())
+                : tr("Install the following into %1?\n\n%2")
+                      .arg(DotnetPaths::installRoot(), lines.join(QLatin1Char('\n')));
+
+        const QMessageBox::StandardButton answer =
+            QMessageBox::question(this, tr("Install"), question,
+                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
         if (answer != QMessageBox::Yes)
         {
             return;
         }
     }
 
-    m_installer->install(request);
+    m_installQueue = requests;
+    m_queueTotal = static_cast<int>(requests.size());
+    m_queueFailures = 0;
+    startNextQueued();
+}
+
+void MainWindow::startNextQueued()
+{
+    if (m_installQueue.isEmpty())
+    {
+        if (m_queueTotal > 1)
+        {
+            const QString message =
+                m_queueFailures == 0
+                    ? tr("All %n install(s) finished.", nullptr, m_queueTotal)
+                    : tr("%1 of %2 installs failed.")
+                          .arg(QString::number(m_queueFailures), QString::number(m_queueTotal));
+            ToastNotification::popup(this, message);
+        }
+        m_queueTotal = 0;
+        return;
+    }
+
+    const InstallRequest next = m_installQueue.takeFirst();
+    m_installer->install(next);
 }
 
 void MainWindow::handleRemoveRequest(const InstalledComponent& component)
