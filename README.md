@@ -126,16 +126,13 @@ everything under your home directory. It needs no administrator rights, and
 deleting that one file undoes it. A project with its own `global.json` always
 wins, so your default can never override a repository's pinned SDK.
 
-There is deliberately no machine-wide option — see
-[AGENTS.md](AGENTS.md#the-default-sdk-is-a-globaljson) for why.
-
 ---
 
 ## Requirements
 
 | Dependency | Purpose |
 |---|---|
-| Qt 6 (Core, Gui, Widgets, Network, Svg) | UI framework |
+| Qt 6.7+ (Core, Gui, Widgets, Network, Svg) | UI framework |
 | `polkit` (`pkexec`) | Authorizing writes to `/usr/share/dotnet`. **Required** for installing and removing; the app itself never runs as root |
 | `curl` or `wget` | Used by `dotnet-install.sh` to download packages |
 | A package manager | **Optional** — `yay`, `paru`, `pacman`, `apt`, `dnf`, `zypper`, `apk`, `xbps` or `emerge`, used only to detect which versions the distribution owns |
@@ -200,6 +197,9 @@ sudo pacman -S qt6-base qt6-svg qt6-tools cmake ninja polkit
 sudo apt install qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools cmake ninja-build policykit-1
 ```
 
+Needs **Qt 6.7 or newer**. Ubuntu 24.04 ships Qt 6.4, which is too old — use
+25.04 or later, or install a newer Qt yourself.
+
 ### Packaging
 
 ```bash
@@ -236,8 +236,8 @@ AppImage inherits the glibc of the machine that built it.
 
 ## Contributing
 
-Architecture, conventions and the reasoning behind the design decisions are in
-[AGENTS.md](AGENTS.md).
+Conventions, the branching model and the design rules that are easy to break
+are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 

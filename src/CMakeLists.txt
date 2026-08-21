@@ -13,7 +13,10 @@ set(CMAKE_AUTOUIC ON)
 set(APP_TARGET dotnet-manager)
 set(APP_ID io.github.wheat32.DotnetManager)
 
-find_package(Qt6 REQUIRED COMPONENTS
+# 6.7 is a hard floor, not a preference:
+#   - QStandardPaths::GenericStateLocation arrived in 6.7 (the log directory)
+#   - QStyleHints::colorScheme() arrived in 6.5 (following the desktop theme)
+find_package(Qt6 6.7 REQUIRED COMPONENTS
         Core
         Gui
         Widgets
