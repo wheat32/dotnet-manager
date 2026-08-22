@@ -2,6 +2,7 @@
 
 #include "../appConfig.h"
 #include "../core/dotnetPaths.h"
+#include "../core/defaultSdk.h"
 #include "../core/elevation.h"
 #include "../core/packageManager.h"
 #include "../themeManager.h"
@@ -28,7 +29,13 @@
 
 namespace
 {
-constexpr int DIALOG_WIDTH  = 660;
+constexpr int DIALOG_WIDTH  = 720;
+
+// Width the field column of a form row actually gets, once the label column
+// and the dialog's margins are taken off. A word-wrapped rich-text QLabel
+// reports a minimumSizeHint of roughly one word, and QFormLayout hands it
+// exactly that - so a hint carrying a link needs to be told how wide it is.
+constexpr int FIELD_WRAP_WIDTH = 430;
 constexpr int DIALOG_HEIGHT = 660;
 constexpr int WIDE_SPINNER_PIXELS = 56;
 
@@ -75,7 +82,10 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent)
     QPushButton* reset = buttons->addButton(tr("Reset to defaults"), QDialogButtonBox::ResetRole);
     buttons->addButton(QDialogButtonBox::Close);
 
-    connect(about, &QPushButton::clicked, this, [this] { AboutDialog(this).exec(); });
+    connect(about, &QPushButton::clicked, this, [this]
+    {
+        AboutDialog(this).exec();
+    });
     connect(reset, &QPushButton::clicked, this, &SettingsDialog::confirmResetToDefaults);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::accept);
     root->addWidget(buttons);
@@ -119,7 +129,8 @@ QWidget* SettingsDialog::buildAppearanceSection()
                                     "glance."),
                                  box));
 
-    connect(m_theme, &QComboBox::currentIndexChanged, this, [this] {
+    connect(m_theme, &QComboBox::currentIndexChanged, this, [this]
+    {
         if (m_loading) return;
         const AppConfig::Theme theme =
             static_cast<AppConfig::Theme>(m_theme->currentData().toInt());
@@ -127,7 +138,8 @@ QWidget* SettingsDialog::buildAppearanceSection()
         ThemeManager::instance().setTheme(theme);
     });
 
-    connect(m_density, &QComboBox::currentIndexChanged, this, [this] {
+    connect(m_density, &QComboBox::currentIndexChanged, this, [this]
+    {
         if (m_loading) return;
         const QString key = m_density->currentData().toString();
         AppConfig::instance().setDensityKey(key);
@@ -152,7 +164,8 @@ QWidget* SettingsDialog::buildCatalogSection()
                                     "fetch it. The refresh button ignores the cache either way."),
                                  box));
 
-    connect(m_cacheHours, &NumberSpinner::valueChanged, this, [this](const int value) {
+    connect(m_cacheHours, &NumberSpinner::valueChanged, this, [this](const int value)
+    {
         if (m_loading) return;
         AppConfig::instance().setCatalogCacheHours(value);
     });
@@ -198,7 +211,8 @@ QWidget* SettingsDialog::buildSystemSection()
                                      .arg(DotnetPaths::defaultInstallRoot()),
                                  box));
 
-    connect(browse, &QPushButton::clicked, this, [this] {
+    connect(browse, &QPushButton::clicked, this, [this]
+    {
         const QString chosen = QFileDialog::getExistingDirectory(
             this, tr("Choose an install location"),
             m_installRoot->text().isEmpty() ? DotnetPaths::installRoot() : m_installRoot->text());
@@ -206,12 +220,16 @@ QWidget* SettingsDialog::buildSystemSection()
         m_installRoot->setText(chosen);
         commitInstallRoot(chosen);
     });
-    connect(useDefault, &QPushButton::clicked, this, [this] {
+    connect(useDefault, &QPushButton::clicked, this, [this]
+    {
         m_installRoot->clear();
         commitInstallRoot(QString());
     });
     connect(m_installRoot, &QLineEdit::editingFinished, this,
-            [this] { commitInstallRoot(m_installRoot->text()); });
+            [this]
+            {
+                commitInstallRoot(m_installRoot->text());
+            });
 
     QLabel* architecture = new QLabel(DotnetPaths::currentArchitecture(), box);
     form->addRow(tr("Architecture"), architecture);
@@ -230,7 +248,8 @@ QWidget* SettingsDialog::buildSystemSection()
     m_confirmBeforeInstall = new ToggleWithStatus(box);
     form->addRow(tr("Confirm before installing or removing"), m_confirmBeforeInstall);
 
-    connect(m_confirmBeforeInstall, &ToggleWithStatus::toggled, this, [this](const bool on) {
+    connect(m_confirmBeforeInstall, &ToggleWithStatus::toggled, this, [this](const bool on)
+    {
         if (m_loading) return;
         AppConfig::instance().setConfirmBeforeInstall(on);
     });
@@ -243,6 +262,52 @@ QWidget* SettingsDialog::buildAdvancedSection()
     QGroupBox* box = new QGroupBox(tr("Advanced"), this);
     QFormLayout* form = new QFormLayout(box);
 
+    m_defaultRollForward = new QComboBox(box);
+    const QStringList policies = DefaultSdk::rollForwardPolicies();
+    for (const QString& policy : policies)
+    {
+        m_defaultRollForward->addItem(
+            tr("%1 (%2)").arg(DefaultSdk::rollForwardLabel(policy), policy), policy);
+        m_defaultRollForward->setItemData(m_defaultRollForward->count() - 1,
+                                          DefaultSdk::rollForwardDescription(policy),
+                                          Qt::ToolTipRole);
+    }
+    form->addRow(tr("Version matching"), m_defaultRollForward);
+
+    QLabel* rollForwardHint = new QLabel(box);
+    rollForwardHint->setObjectName(QStringLiteral("hintLabel"));
+    rollForwardHint->setWordWrap(true);
+    rollForwardHint->setTextFormat(Qt::RichText);
+    rollForwardHint->setOpenExternalLinks(true);
+    rollForwardHint->setMinimumWidth(FIELD_WRAP_WIDTH);
+    // The link colour is inlined: a Qt stylesheet reapplies the widget
+    // palette, so QPalette::Link is overwritten and the URL renders
+    // near-black on the dark theme.
+    rollForwardHint->setText(
+        tr("Used whenever this app sets a default SDK. "
+           "<a style=\"color:%1;\" href=\"%2\">What these mean</a>")
+            .arg(ThemeManager::instance().accentColor().name(),
+                 DefaultSdk::rollForwardDocsUrl()));
+    form->addRow(QString(), rollForwardHint);
+
+    connect(m_defaultRollForward, &QComboBox::currentIndexChanged, this, [this]
+    {
+        if (m_loading) return;
+        AppConfig::instance().setDefaultRollForward(m_defaultRollForward->currentData().toString());
+    });
+
+    m_keepDefaultSdk = new ToggleWithStatus(box);
+    form->addRow(tr("Keep the current default SDK"), m_keepDefaultSdk);
+    form->addRow(QString(), hint(tr("When enabled, the default SDK does not change when you "
+                                    "install a newer version."),
+                                 box));
+
+    connect(m_keepDefaultSdk, &ToggleWithStatus::toggled, this, [this](const bool on)
+    {
+        if (m_loading) return;
+        AppConfig::instance().setKeepDefaultSdkOnInstall(on);
+    });
+
     m_outputPaneEnabled = new ToggleWithStatus(box);
     form->addRow(tr("Output pane"), m_outputPaneEnabled);
     form->addRow(QString(), hint(tr("A pane at the bottom of the window showing the exact command "
@@ -252,7 +317,8 @@ QWidget* SettingsDialog::buildAdvancedSection()
                                     "opens and closes it."),
                                  box));
 
-    connect(m_outputPaneEnabled, &ToggleWithStatus::toggled, this, [this](const bool on) {
+    connect(m_outputPaneEnabled, &ToggleWithStatus::toggled, this, [this](const bool on)
+    {
         if (m_loading) return;
         AppConfig::instance().setOutputPaneEnabled(on);
         emit settingsChanged();
@@ -276,11 +342,13 @@ QWidget* SettingsDialog::buildLoggingSection()
                                     "~/.local/state/dotnet-manager/logs."),
                                  box));
 
-    connect(m_logToFile, &ToggleWithStatus::toggled, this, [this](const bool on) {
+    connect(m_logToFile, &ToggleWithStatus::toggled, this, [this](const bool on)
+    {
         if (m_loading) return;
         AppConfig::instance().setLogToFile(on);
     });
-    connect(openLogs, &QPushButton::clicked, this, [] {
+    connect(openLogs, &QPushButton::clicked, this, []
+    {
         const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation)
                              + QStringLiteral("/dotnet-manager/logs");
         QDesktopServices::openUrl(QUrl::fromLocalFile(path));
@@ -304,6 +372,9 @@ void SettingsDialog::loadValues()
     m_logToFile->setOn(config.logToFile(), false);
 
     m_installRoot->setText(config.installRoot());
+    m_defaultRollForward->setCurrentIndex(
+        qMax(0, m_defaultRollForward->findData(config.defaultRollForward())));
+    m_keepDefaultSdk->setOn(config.keepDefaultSdkOnInstall(), false);
     m_outputPaneEnabled->setOn(config.outputPaneEnabled(), false);
     refreshInstallRootStatus();
 

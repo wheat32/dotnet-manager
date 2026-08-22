@@ -27,7 +27,7 @@ cmake --build cmake-build-debug
 ## Non-negotiables
 
 - **American English everywhere.** Names, comments, commit messages, docs, and
-  every user-visible string — including default and fallback text. `color` not
+  every user-visible string - including default and fallback text. `color` not
   `colour`, `canceled` not `cancelled`, `behavior` not `behaviour`, `catalog`
   not `catalogue`. No exceptions, including for text quoted from elsewhere.
 - **Never draw an icon.** Every icon comes from
@@ -50,11 +50,11 @@ cmake --build cmake-build-debug
 - **Padding does not belong in `style_dark.qss` / `style_light.qss`.** Those
   are color-only; geometry lives in `density_*.qss` plus `DensityMetrics` in
   `uiDensity.cpp`. The two halves must be changed together. The two color
-  sheets also mirror each other rule for rule — add a rule to one and it must
+  sheets also mirror each other rule for rule - add a rule to one and it must
   go in the other.
 - **`setIcon(QIcon(":/assets/foo.svg"))` renders nothing.** The icons are
   `currentColor` SVGs; go through `IconUtils` or `SvgIconButton`. A stylesheet
-  `url()` cannot use that path at all — add a color-locked copy to
+  `url()` cannot use that path at all - add a color-locked copy to
   `ICON_VARIANTS` in `CMakeLists.txt`.
 - **Every `QProcess` needs `CommandRunner::childEnvironment()`.** Inside an
   AppImage, a child that inherits the bundled `LD_LIBRARY_PATH` fails with a
@@ -63,10 +63,23 @@ cmake --build cmake-build-debug
   place that knows about pkexec and about `flatpak-spawn --host`. A raw call to
   `pacman` or `dotnet` works on a native build and silently does the wrong
   thing inside a Flatpak.
-- **A version the package manager owns must never be deleted.** `InstallRunner`
-  refuses independently of the UI guard, and `isRemovableVersionDir()` refuses
-  any path that is not a version directory directly under `sdk/` or
-  `shared/<framework>/`. Do not relax either.
+- **A version the package manager owns must never be deleted _or written
+  over_.** Removal hands it to the package manager; installation refuses it,
+  because `dotnet-install.sh` would rewrite files the package owns.
+  `InstallRunner` refuses independently of the UI guard, and
+  `isRemovableVersionDir()` refuses any path that is not a version directory
+  directly under `sdk/` or `shared/<framework>/`. Do not relax either.
+- **Every package-manager command must be non-interactive.** `pacman -Rns`
+  without `--noconfirm` waits forever on a prompt nothing can answer. No child
+  gets a stdin either, so an unexpected prompt fails fast.
+- **Progress and Cancel live outside the console** (`OperationStatus`). The
+  console is off by default, so anything an operation needs to stay
+  controllable cannot live there.
+- **A word-wrapped `QLabel` reports a single-line sizeHint,** so its dialog
+  comes out too short. Use `fitWrappedLabel()`, not a hand-tuned minimum
+  height, and never `QLayout::SetMinimumSize`.
+- **Only `reconcileDefaultSdk()` decides the default after a change,** and it
+  returns a note instead of showing its own toast.
 - **pkexec exit code 126 is a canceled prompt, not a failure.** Report it as a
   cancelation; a scary error dialog for "the user pressed Escape" is wrong.
 - **A channel's `releases.json` is about a megabyte.** Fetch it when the user
@@ -91,15 +104,15 @@ cmake --build cmake-build-debug
   and a fill that contrasts with a white label; one purple cannot do both
   accessibly on the dark theme. `accentColor()` returns the tint.
 - **`style_light.qss` is generated from `style_dark.qss`,** so never hand-edit
-  it — add the rule to the dark sheet and regenerate.
+  it - add the rule to the dark sheet and regenerate.
 - **The output pane has two settings:** whether it exists (Advanced, off by
   default) and whether it is open (the toolbar button). Do not force it open
-  during an operation — that turns the first switch into "always show".
+  during an operation - that turns the first switch into "always show".
 - **`QToolBar::addWidget` returns the `QAction` that owns visibility.** Hiding
   the widget alone leaves the toolbar slot occupied.
 - **Prefer `const` and `constexpr`.** Locals that are never reassigned, all
   file-scope constants (`constexpr const char*`, `constexpr QColor`), and
   render-only member helpers.
 - **There is no test suite and none is wanted.** Verify by building and running
-  against the real system. CI's two smoke tests must keep asserting — never
+  against the real system. CI's two smoke tests must keep asserting - never
   paper over one with `|| true`.

@@ -1,6 +1,8 @@
 #include "packageManager.h"
 
 #include "../debug.h"
+
+#include <QCoreApplication>
 #include "commandRunner.h"
 #include "elevation.h"
 
@@ -123,11 +125,135 @@ void parseDpkgOutput(const QString& output, QHash<QString, QString>& owners)
 }
 } // namespace
 
+QStringList PackageManagerInfo::removeCommand(const QStringList& packageNames,
+                                              const bool withDependencies) const
+{
+    if (packageNames.isEmpty())
+    {
+        return {};
+    }
+
+    switch (tool)
+    {
+        case PackageTool::Yay:
+        case PackageTool::Paru:
+        case PackageTool::Pacman:
+            // -s takes unused dependencies with it, -n skips saving the
+            // package's configuration files.
+            return QStringList{displayName,
+                               withDependencies ? QStringLiteral("-Rns")
+                                                : QStringLiteral("-R"),
+                               QStringLiteral("--noconfirm")}
+                   + packageNames;
+
+        case PackageTool::Apt:
+            return QStringList{QStringLiteral("apt"), QStringLiteral("remove"),
+                               QStringLiteral("-y")}
+                   + packageNames;
+
+        case PackageTool::Dnf:
+            return QStringList{QStringLiteral("dnf"), QStringLiteral("remove"),
+                               QStringLiteral("-y")}
+                   + packageNames;
+
+        case PackageTool::Zypper:
+            // zypper takes --non-interactive before the subcommand.
+            return QStringList{QStringLiteral("zypper"), QStringLiteral("--non-interactive"),
+                               QStringLiteral("remove")}
+                   + packageNames;
+
+        case PackageTool::Apk:
+            return QStringList{QStringLiteral("apk"), QStringLiteral("del")} + packageNames;
+
+        case PackageTool::Xbps:
+            return QStringList{QStringLiteral("xbps-remove"), QStringLiteral("-y")}
+                   + packageNames;
+
+        case PackageTool::Portage:
+            return QStringList{QStringLiteral("emerge"), QStringLiteral("--unmerge"),
+                               QStringLiteral("--ask=n")}
+                   + packageNames;
+
+        case PackageTool::None:
+            break;
+    }
+    return {};
+}
+
+QStringList PackageManagerInfo::removeEnvironment() const
+{
+    // dpkg asks about modified configuration files on its own, past whatever
+    // apt was told, and that prompt would hang the same way.
+    if (tool == PackageTool::Apt)
+    {
+        return {QStringLiteral("DEBIAN_FRONTEND=noninteractive")};
+    }
+    return {};
+}
+
+bool PackageManagerInfo::supportsRemoveDependencies() const
+{
+    return tool == PackageTool::Yay || tool == PackageTool::Paru
+           || tool == PackageTool::Pacman;
+}
+
+QString PackageManagerInfo::removeDependenciesLabel() const
+{
+    return QCoreApplication::translate(
+        "PackageManager", "Also remove unused dependencies and saved configuration (-Rns)");
+}
+
+bool PackageManagerInfo::removeNeedsRoot() const
+{
+    // An AUR helper refuses to run as root and escalates on its own.
+    return tool != PackageTool::Yay && tool != PackageTool::Paru;
+}
+
+QString PackageManagerInfo::cannotRunReason() const
+{
+    if (removeNeedsRoot())
+    {
+        return {};
+    }
+    return QCoreApplication::translate(
+        "PackageManager",
+        "%1 refuses to run as root and asks for a password on the terminal, which this app "
+        "cannot answer. Run the command yourself, or use a tool that works through polkit.")
+        .arg(displayName);
+}
+
 namespace PackageManager
 {
+const QList<PackageManagerInfo>& detectAll()
+{
+    static const QList<PackageManagerInfo> all = []
+    {
+        QList<PackageManagerInfo> found;
+        for (const ToolProbe& probe : TOOL_PROBES)
+        {
+            if (Elevation::hostProgramExists(QString::fromLatin1(probe.frontEnd)) == false)
+            {
+                continue;
+            }
+
+            PackageManagerInfo info;
+            info.tool = probe.tool;
+            info.displayName = QString::fromLatin1(probe.frontEnd);
+            info.queryProgram = QString::fromLatin1(probe.queryProgram);
+            found.append(info);
+        }
+
+        DBG_PKG(QStringLiteral("Package managers present: %1").arg(found.size()));
+        return found;
+    }();
+
+    return all;
+}
+
 const PackageManagerInfo& detect()
 {
-    static const PackageManagerInfo info = [] {
+    static const PackageManagerInfo info = []
+    {
         for (const ToolProbe& probe : TOOL_PROBES)
         {
             if (Elevation::hostProgramExists(QString::fromLatin1(probe.frontEnd)) == false)

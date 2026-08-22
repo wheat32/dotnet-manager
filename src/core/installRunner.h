@@ -70,6 +70,17 @@ public:
     // ways a delete here could damage a system.
     bool remove(const InstalledComponent& component);
 
+    // The same, for several at once, as a single command. Removing five
+    // versions one at a time means five polkit prompts; this is one. Every
+    // path is checked against the same guards before anything runs, and one
+    // bad path fails the whole batch rather than deleting the rest.
+    bool removeMany(const QList<InstalledComponent>& components);
+
+    // Runs a package manager's own removal command. The command comes from
+    // PackageManagerInfo, not from here.
+    bool runPackageCommand(const QStringList& command, bool needsRoot,
+                           const QStringList& environment, const QString& description);
+
     [[nodiscard]] bool isRunning() const;
     void cancel();
 

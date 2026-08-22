@@ -16,7 +16,7 @@ here, however reasonable it is.
 - Pull requests submitted to `main` may be retargeted to `dev`
 
 CI builds the native binary, the AppImage and the Flatpak, and runs two smoke
-tests, on pull requests against `main` — that is, on the release PR rather than
+tests, on pull requests against `main` - that is, on the release PR rather than
 on each contribution. Build and run your change locally before opening a PR
 against `dev`. A push to `main` publishes a GitHub Release tagged with the
 version in `src/version.json`, so only merge to `main` when that version is the
@@ -25,8 +25,8 @@ one you mean to ship.
 ## AI-Assisted Contributions
 
 Contributions written with the help of AI tools are welcome, provided the
-contributor has reviewed the output and takes responsibility for it. All code —
-regardless of how it was produced — must comply with the conventions below.
+contributor has reviewed the output and takes responsibility for it. All code -
+regardless of how it was produced - must comply with the conventions below.
 AI-generated code that bypasses those conventions will be asked to be revised
 before merging.
 
@@ -39,7 +39,7 @@ cmake --build build
 ./build/dotnet-manager
 ```
 
-Qt 6.7 or newer is required — the app uses
+Qt 6.7 or newer is required - the app uses
 `QStandardPaths::GenericStateLocation` (6.7) and `QStyleHints::colorScheme()`
 (6.5). CMake checks the version, so an older Qt fails at configure time with a
 message that says so.
@@ -72,21 +72,22 @@ These are the ones that are easy to break without noticing:
 ## Code style
 
 - **C++23**, strict conformance, `#pragma once` in every header
-- **American English only** — in names, comments, commit messages and every
+- **American English only** - in names, comments, commit messages and every
   user-visible string, including default and fallback text. `color` not
   `colour`, `canceled` not `cancelled`, `behavior` not `behaviour`.
-- **No `.ui` files** — layouts are built in constructors
-- **Brace style**: GNU/Allman — opening brace on its own line
+- **No `.ui` files** - layouts are built in constructors
+- **Brace style**: GNU/Allman - opening brace on its own line, lambdas
+  included, even when the body is one statement
 - **Prefer `const` and `constexpr`**: a local that is never reassigned is
   `const`; a file-scope constant is `constexpr`, including `const char*`
   literals (`constexpr const char* NAME = "…"`)
-- **No magic numbers** — name them with `constexpr` in `UPPER_SNAKE_CASE`,
+- **No magic numbers** - name them with `constexpr` in `UPPER_SNAKE_CASE`,
   declared above the function or class that uses them. String and boolean
   literals, enumerators, and a neutral `0` or a bare `+ 1` are exempt.
 - **Explicit comparisons**: `if (ok == false)` rather than `if (!ok)`, and
   `if (ptr != nullptr)` rather than `if (ptr)`
-- **No if-init syntax** — declare the variable on its own line before the `if`
-- **No `do`/`while`** — use a `while` loop
+- **No if-init syntax** - declare the variable on its own line before the `if`
+- **No `do`/`while`** - use a `while` loop
 - **All loop bodies use braces.** An `if`/`else` body may go on the same line
   without braces only when it is a bare `return;`, `return true;`/`false;`,
   `break;` or `continue;`
@@ -98,6 +99,6 @@ These are the ones that are easy to break without noticing:
 ## Commit messages
 
 Write what changed and why, in the imperative. If a change exists because of a
-non-obvious constraint — a Qt quirk, a packaging limitation, something the
-`dotnet` CLI does — say so in the body. That reasoning is the part that is
+non-obvious constraint - a Qt quirk, a packaging limitation, something the
+`dotnet` CLI does - say so in the body. That reasoning is the part that is
 expensive to rediscover.

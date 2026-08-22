@@ -9,7 +9,8 @@ namespace
 {
 const QJsonObject& versionObject()
 {
-    static const QJsonObject object = [] {
+    static const QJsonObject object = []
+    {
         QFile file(QStringLiteral(":/version.json"));
         if (file.open(QIODevice::ReadOnly) == false)
         {

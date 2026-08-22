@@ -51,10 +51,19 @@ namespace DefaultSdk
 // Absolute path of the global.json this app manages: ~/global.json.
 QString filePath();
 
-// Roll-forward policies global.json accepts, newest-SDK-first. Offered to the
-// user rather than hardcoding one, because the right answer differs between
-// "pin this exactly" and "track patches of this band".
+// Roll-forward policies global.json accepts. Offered to the user rather than
+// hardcoding one, because the right answer differs between "pin this exactly"
+// and "track patches of this band".
+//
+// The values are the literal strings the file takes; rollForwardLabel() and
+// rollForwardDescription() are what a person should be shown instead.
 QStringList rollForwardPolicies();
+// Short phrase naming what the policy does, for a combo box entry.
+QString rollForwardLabel(const QString& policy);
+// The full behavior, close to Microsoft's own wording, for a tooltip.
+QString rollForwardDescription(const QString& policy);
+// Where the policies are documented.
+QString rollForwardDocsUrl();
 // The policy to preselect: hold the chosen feature band but take its patches.
 QString defaultRollForwardPolicy();
 

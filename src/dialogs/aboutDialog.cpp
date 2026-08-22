@@ -93,7 +93,10 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent)
     // one that has not been created yet.
     refreshTheming();
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-            [this] { refreshTheming(); });
+            [this]
+            {
+                refreshTheming();
+            });
 }
 
 void AboutDialog::refreshTheming() const

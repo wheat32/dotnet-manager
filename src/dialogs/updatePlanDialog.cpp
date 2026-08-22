@@ -64,6 +64,8 @@ UpdatePlanDialog::UpdatePlanDialog(const UpdatePlan& plan, QWidget* parent) : QD
     buttons->button(QDialogButtonBox::Ok)->setText(tr("Update"));
     buttons->button(QDialogButtonBox::Ok)->setObjectName(QStringLiteral("primaryButton"));
     buttons->button(QDialogButtonBox::Ok)->setEnabled(actionable > 0);
+    buttons->button(QDialogButtonBox::Ok)->setDefault(true);
+    buttons->button(QDialogButtonBox::Ok)->setFocus();
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     root->addWidget(buttons);

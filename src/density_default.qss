@@ -68,7 +68,8 @@ QHeaderView::section
 }
 
 QTreeView::item,
-QTableView::item
+QTableView::item,
+QListView::item
 {
     padding: 3px 6px;
 }
@@ -132,6 +133,11 @@ QScrollBar::handle:vertical
 QScrollBar::handle:horizontal
 {
     min-width: 30px;
+}
+
+#operationStatus
+{
+    padding: 8px;
 }
 
 #operationLog

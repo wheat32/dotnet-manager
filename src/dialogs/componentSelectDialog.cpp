@@ -69,7 +69,10 @@ ComponentSelectDialog::ComponentSelectDialog(const QString& heading,
         QCheckBox* box =
             new QCheckBox(tr("%1 %2").arg(component.label, component.version.toString()), this);
         box->setChecked(component.checkedByDefault);
-        connect(box, &QCheckBox::toggled, this, [this] { updateOkState(); });
+        connect(box, &QCheckBox::toggled, this, [this]
+        {
+            updateOkState();
+        });
         componentRows->addWidget(box);
         m_boxes.append(box);
 
@@ -100,6 +103,9 @@ ComponentSelectDialog::ComponentSelectDialog(const QString& heading,
     m_ok = buttons->button(QDialogButtonBox::Ok);
     m_ok->setText(tr("Install"));
     m_ok->setObjectName(QStringLiteral("primaryButton"));
+    // Confirming is the expected answer here, so Enter takes it.
+    m_ok->setDefault(true);
+    m_ok->setFocus();
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     root->addWidget(buttons);

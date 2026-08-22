@@ -10,6 +10,7 @@
 #include "core/releaseCatalog.h"
 #include "core/workloadManager.h"
 #include "debug.h"
+#include "dialogs/packageRemoveDialog.h"
 #include "dialogs/setDefaultDialog.h"
 #include "dialogs/settingsDialog.h"
 #include "panels/availablePanel.h"
@@ -19,6 +20,7 @@
 #include "themeManager.h"
 #include "widgets/infoBanner.h"
 #include "widgets/operationLog.h"
+#include "widgets/operationStatus.h"
 #include "widgets/svgIconButton.h"
 #include "widgets/toastNotification.h"
 
@@ -27,6 +29,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QDialog>
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QTabWidget>
@@ -42,6 +46,14 @@ constexpr int TOOLBAR_ICON_PIXELS = 18;
 // download progress lines without crowding out the list above it.
 constexpr int PANEL_STRETCH = 2;
 constexpr int LOG_STRETCH = 1;
+
+// Floors for the splitter, not preferred sizes: between them the log can be
+// dragged from a couple of lines to roughly three quarters of the window.
+constexpr int TABS_MINIMUM_HEIGHT = 160;
+constexpr int LOG_MINIMUM_HEIGHT = 90;
+
+constexpr int LOG_WINDOW_WIDTH = 820;
+constexpr int LOG_WINDOW_HEIGHT = 520;
 constexpr int TAB_ICON_PIXELS = 15;
 
 // Tab index to icon, in the order the tabs are added.
@@ -104,13 +116,17 @@ void MainWindow::buildToolbar()
                                        {TOOLBAR_ICON_PIXELS, TOOLBAR_ICON_PIXELS}, toolbar);
     m_outputButton->setCheckable(true);
     connect(m_outputButton, &SvgIconButton::toggled, this,
-            [this](const bool on) { setOutputOpen(on); });
+            [this](const bool on)
+            {
+                setOutputOpen(on);
+            });
     m_outputAction = toolbar->addWidget(m_outputButton);
 
     m_refreshButton = new SvgIconButton(QStringLiteral(":/assets/arrow-clockwise.svg"),
                                         {TOOLBAR_ICON_PIXELS, TOOLBAR_ICON_PIXELS}, toolbar);
     m_refreshButton->setToolTip(tr("Refresh everything"));
-    connect(m_refreshButton, &SvgIconButton::clicked, this, [this] {
+    connect(m_refreshButton, &SvgIconButton::clicked, this, [this]
+    {
         if (ensureIdle() == false) return;
         m_availablePanel->refresh(true);
         refreshInstalledViews();
@@ -159,7 +175,10 @@ void MainWindow::buildCentralWidget()
     refreshTabIcons();
 
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-            [this] { refreshTabIcons(); });
+            [this]
+            {
+                refreshTabIcons();
+            });
 
     m_log = new OperationLog(m_splitter);
 
@@ -168,7 +187,19 @@ void MainWindow::buildCentralWidget()
     m_splitter->setStretchFactor(0, PANEL_STRETCH);
     m_splitter->setStretchFactor(1, LOG_STRETCH);
 
+    // A QTabWidget's minimumSizeHint is large enough to stop the splitter
+    // giving the log much room at all. Lowering it is what lets the log be
+    // dragged up to most of the window.
+    m_tabs->setMinimumHeight(TABS_MINIMUM_HEIGHT);
+    m_log->setMinimumHeight(LOG_MINIMUM_HEIGHT);
+
     root->addWidget(m_splitter, 1);
+
+    // Outside the splitter, so popping the console out or turning it off
+    // never takes the progress and Cancel with it.
+    m_status = new OperationStatus(central);
+    root->addWidget(m_status);
+
     setCentralWidget(central);
 }
 
@@ -198,18 +229,26 @@ void MainWindow::connectOperations()
     connect(m_workloadsPanel, &WorkloadsPanel::verbRequested, this,
             &MainWindow::handleWorkloadVerb);
 
-    connect(m_log, &OperationLog::cancelRequested, this, [this] {
+    connect(m_status, &OperationStatus::cancelRequested, this, [this]
+    {
         m_installer->cancel();
         m_workloads->cancel();
     });
+    connect(m_log, &OperationLog::popOutRequested, this, &MainWindow::popOutLog);
 
     connect(m_installer, &InstallRunner::started, this, &MainWindow::beginOperation);
-    connect(m_installer, &InstallRunner::outputLine, m_log, &OperationLog::appendLine);
+    connect(m_installer, &InstallRunner::outputLine, this, &MainWindow::appendOutputLine);
     connect(m_installer, &InstallRunner::finished, this, &MainWindow::endOperation);
 
     connect(m_workloads, &WorkloadManager::started, this, &MainWindow::beginOperation);
-    connect(m_workloads, &WorkloadManager::outputLine, m_log, &OperationLog::appendLine);
+    connect(m_workloads, &WorkloadManager::outputLine, this, &MainWindow::appendOutputLine);
     connect(m_workloads, &WorkloadManager::finished, this, &MainWindow::endOperation);
+}
+
+void MainWindow::appendOutputLine(const QString& line)
+{
+    m_log->appendLine(line);
+    m_status->appendLine(line);
 }
 
 void MainWindow::beginOperation(const QString& description)
@@ -220,16 +259,24 @@ void MainWindow::beginOperation(const QString& description)
     // still recorded either way, so turning the pane on mid-operation shows
     // everything that has happened so far.
     m_log->beginOperation(description);
+    m_status->begin(description);
     setOperationInProgress(true);
 }
 
 void MainWindow::endOperation(const bool ok, const QString& message)
 {
     m_log->endOperation(message);
+    m_status->end();
     setOperationInProgress(false);
 
     // The disk changed either way: a failed install can still have unpacked
     // part of a version before giving up.
+    QStringList notes;
+    const QString reconciled = reconcileDefaultSdk();
+    if (reconciled.isEmpty() == false)
+    {
+        notes << reconciled;
+    }
     refreshInstalledViews();
 
     if (ok == false)
@@ -241,26 +288,39 @@ void MainWindow::endOperation(const bool ok, const QString& message)
         const bool hadQueue = m_installQueue.isEmpty() == false;
         m_installQueue.clear();
 
+        QStringList failureText{message};
+        if (hadQueue)
+        {
+            failureText << tr("The remaining updates were not started.");
+        }
+        failureText += notes;
+
         QMessageBox::warning(this, tr("Operation failed"),
-                             hadQueue ? message + QLatin1Char('\n') + QLatin1Char('\n')
-                                            + tr("The remaining updates were not started.")
-                                      : message);
+                             failureText.join(QStringLiteral("\n\n")));
         m_queueTotal = 0;
         return;
     }
 
     // A queued batch reports once at the end rather than per item.
-    if (m_queueTotal > 1 || m_installQueue.isEmpty() == false)
+    if (m_installQueue.isEmpty() == false)
     {
         startNextQueued();
         return;
     }
 
-    ToastNotification::popup(this, message);
+    const QString restored = restorePreviousDefaultSdk();
+    if (restored.isEmpty() == false)
+    {
+        notes << restored;
+    }
+
+    // One toast: a second popping up on top of the first hides it.
+    ToastNotification::popup(this, (QStringList{message} + notes).join(QLatin1Char(' ')));
 }
 
 void MainWindow::setOperationInProgress(const bool running) const
 {
+
     // The tabs stay usable so the log can be read alongside the list, but
     // nothing that would start a second child process is reachable.
     m_installedPanel->setEnabled(running == false);
@@ -297,7 +357,8 @@ void MainWindow::refreshInstalledViews()
 void MainWindow::openSettings()
 {
     SettingsDialog dialog(this);
-    connect(&dialog, &SettingsDialog::settingsChanged, this, [this] {
+    connect(&dialog, &SettingsDialog::settingsChanged, this, [this]
+    {
         // The install location can change here, which changes what every view
         // is about - not just its contents.
         applySettings();
@@ -316,13 +377,67 @@ void MainWindow::applySettings()
     // With the pane turned off there is nothing to toggle, so the button goes
     // too rather than sitting there doing nothing.
     const bool enabled = config.outputPaneEnabled();
-    m_outputAction->setVisible(enabled);
+    m_outputAction->setVisible(enabled && m_logWindow == nullptr);
+
+    // While the log is in its own window it is always visible, and the
+    // docked-pane preference says nothing about it.
+    if (m_logWindow != nullptr)
+    {
+        m_log->setVisible(true);
+        return;
+    }
+
     m_log->setVisible(enabled && config.outputPaneOpen());
 
     const QSignalBlocker blocker(m_outputButton);
     m_outputButton->setChecked(m_log->isVisible());
     m_outputButton->setToolTip(m_log->isVisible() ? tr("Hide the output pane")
                                                   : tr("Show the output pane"));
+}
+
+void MainWindow::popOutLog()
+{
+    if (m_logWindow != nullptr)
+    {
+        m_logWindow->raise();
+        m_logWindow->activateWindow();
+        return;
+    }
+
+    m_logWindow = new QDialog(this);
+    m_logWindow->setWindowTitle(tr("Output - .NET Manager"));
+    m_logWindow->setObjectName(QStringLiteral("logWindow"));
+    m_logWindow->resize(LOG_WINDOW_WIDTH, LOG_WINDOW_HEIGHT);
+
+    QVBoxLayout* layout = new QVBoxLayout(m_logWindow);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(m_log);
+
+    m_log->setPopOutAvailable(false);
+    m_log->setVisible(true);
+
+    // Closing the window has to give the widget back, or the pane is gone for
+    // the rest of the session.
+    connect(m_logWindow, &QDialog::finished, this, &MainWindow::dockLog);
+
+    m_logWindow->show();
+    applySettings();
+}
+
+void MainWindow::dockLog()
+{
+    if (m_logWindow == nullptr)
+    {
+        return;
+    }
+
+    m_splitter->addWidget(m_log);
+    m_log->setPopOutAvailable(true);
+
+    m_logWindow->deleteLater();
+    m_logWindow = nullptr;
+
+    applySettings();
 }
 
 void MainWindow::setOutputOpen(const bool open)
@@ -375,10 +490,118 @@ void MainWindow::handleInstallRequest(const QList<InstallRequest>& requests,
         }
     }
 
+    // Captured before anything is installed: .NET resolves the newest SDK, so
+    // a successful install can move the default without the user asking.
+    m_defaultBeforeInstall = InstalledCatalog::resolveDefaultSdk();
+
     m_installQueue = requests;
     m_queueTotal = static_cast<int>(requests.size());
     m_queueFailures = 0;
     startNextQueued();
+}
+
+QString MainWindow::reconcileDefaultSdk()
+{
+    QList<DotnetVersion> sdks;
+    const QList<InstalledComponent> components = InstalledCatalog::scan();
+    for (const InstalledComponent& component : components)
+    {
+        if (component.kind == ComponentKind::Sdk)
+        {
+            sdks.append(component.version);
+        }
+    }
+
+    const DefaultPin pin = DefaultSdk::read();
+    QString error;
+
+    if (sdks.isEmpty())
+    {
+        // Nothing left to point at. A pin here would only make dotnet fail
+        // with a resolver error on every command.
+        if (pin.present && pin.version.isValid())
+        {
+            DefaultSdk::clear(&error);
+            DBG_APP(QStringLiteral("No SDK left; cleared the default pin"));
+        }
+        return {};
+    }
+
+    DotnetVersion newest;
+    bool pinnedStillInstalled = false;
+    for (const DotnetVersion& version : sdks)
+    {
+        if (newest.isValid() == false || version > newest)
+        {
+            newest = version;
+        }
+        if (pin.version.isValid() && version == pin.version)
+        {
+            pinnedStillInstalled = true;
+        }
+    }
+
+    if (pin.present && pin.version.isValid() && pinnedStillInstalled == false)
+    {
+        // The pinned SDK was removed. Falling back to the newest one keeps
+        // dotnet working instead of leaving it pointing at nothing.
+        if (DefaultSdk::pin(newest, AppConfig::instance().defaultRollForward(), &error))
+        {
+            DBG_APP(QStringLiteral("Default SDK was removed; now %1").arg(newest.toString()));
+            return tr("SDK %1 is now the default.").arg(newest.toString());
+        }
+        return {};
+    }
+
+    // With no pin at all, dotnet already resolves the newest installed SDK,
+    // which is what the first install on a machine should get.
+    return {};
+}
+
+QString MainWindow::restorePreviousDefaultSdk()
+{
+    if (m_defaultBeforeInstall.isValid() == false
+        || AppConfig::instance().keepDefaultSdkOnInstall() == false)
+    {
+        return {};
+    }
+
+    const DotnetVersion previous = m_defaultBeforeInstall;
+    m_defaultBeforeInstall = {};
+
+    const DotnetVersion now = InstalledCatalog::resolveDefaultSdk();
+    if (now.isValid() == false || now == previous)
+    {
+        return {};
+    }
+
+    // The old default has to still exist to be pinned back to.
+    bool stillInstalled = false;
+    const QList<InstalledComponent> components = InstalledCatalog::scan();
+    for (const InstalledComponent& component : components)
+    {
+        if (component.kind == ComponentKind::Sdk && component.version == previous)
+        {
+            stillInstalled = true;
+            break;
+        }
+    }
+    if (stillInstalled == false)
+    {
+        return {};
+    }
+
+    QString error;
+    if (DefaultSdk::pin(previous, AppConfig::instance().defaultRollForward(), &error) == false)
+    {
+        DBG_APP(QStringLiteral("Could not keep SDK %1 as the default: %2")
+                    .arg(previous.toString(), error));
+        return {};
+    }
+
+    refreshInstalledViews();
+    return tr("Kept SDK %1 as the default by writing %2.")
+        .arg(previous.toString(), DefaultSdk::filePath());
 }
 
 void MainWindow::startNextQueued()
@@ -395,6 +618,7 @@ void MainWindow::startNextQueued()
             ToastNotification::popup(this, message);
         }
         m_queueTotal = 0;
+        restorePreviousDefaultSdk();
         return;
     }
 
@@ -402,26 +626,97 @@ void MainWindow::startNextQueued()
     m_installer->install(next);
 }
 
-void MainWindow::handleRemoveRequest(const InstalledComponent& component)
+void MainWindow::handleRemoveRequest(const QList<InstalledComponent>& components)
 {
-    if (ensureIdle() == false)
+    if (components.isEmpty() || ensureIdle() == false)
     {
         return;
+    }
+
+    QList<InstalledComponent> ours;
+    QList<InstalledComponent> packaged;
+    for (const InstalledComponent& component : components)
+    {
+        if (component.isPackageManaged())
+        {
+            packaged.append(component);
+        }
+        else
+        {
+            ours.append(component);
+        }
+    }
+
+    // A package-owned version is a different operation with a different
+    // confirmation, so the two cannot be folded into one delete.
+    if (ours.isEmpty())
+    {
+        removeViaPackageManager(packaged);
+        return;
+    }
+
+    if (packaged.isEmpty() == false)
+    {
+        QMessageBox::information(
+            this, tr("Mixed selection"),
+            tr("%1 of the selected versions belong to distribution packages and are removed a "
+               "different way. Select those on their own to remove them.")
+                .arg(packaged.size()));
+    }
+
+    QStringList lines;
+    for (const InstalledComponent& component : ours)
+    {
+        lines << QStringLiteral("- ") + component.displayName();
     }
 
     // Always confirmed, even with confirmations turned off: this deletes
     // files, and the setting is about convenience, not about consent.
     const QMessageBox::StandardButton answer = QMessageBox::question(
         this, tr("Remove"),
-        tr("Delete %1?\n\nThis removes %2 and cannot be undone.")
-            .arg(component.displayName(), component.path),
+        tr("Delete the following?\n\n%1\n\nThis cannot be undone.")
+            .arg(lines.join(QLatin1Char('\n'))),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (answer != QMessageBox::Yes)
     {
         return;
     }
 
-    m_installer->remove(component);
+    // One command, so one polkit prompt no matter how many were selected.
+    m_queueTotal = 0;
+    m_queueFailures = 0;
+    m_installer->removeMany(ours);
+}
+
+void MainWindow::removeViaPackageManager(const QList<InstalledComponent>& components)
+{
+    // One command covering every selected package, so the user authenticates
+    // once rather than once per version.
+    QStringList packages;
+    QStringList names;
+    for (const InstalledComponent& component : components)
+    {
+        if (packages.contains(component.owningPackage) == false)
+        {
+            packages.append(component.owningPackage);
+        }
+        names.append(component.displayName());
+    }
+
+    PackageRemoveDialog dialog(packages, names.join(QStringLiteral(", ")), this);
+    if (dialog.exec() != QDialog::Accepted)
+    {
+        return;
+    }
+
+    const QStringList parts = dialog.command();
+    if (parts.isEmpty())
+    {
+        return;
+    }
+
+    m_installer->runPackageCommand(parts, dialog.needsRoot(), dialog.environment(),
+                                   tr("Removing %1").arg(packages.join(QStringLiteral(", "))));
 }
 
 void MainWindow::handleSetDefaultRequest(const InstalledComponent& component)

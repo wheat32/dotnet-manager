@@ -2,6 +2,7 @@
 
 #include <QLabel>
 #include <QResizeEvent>
+#include <QShowEvent>
 #include <utility>
 
 // ElideLabel is a QLabel that elides its text with "…" at the
@@ -29,6 +30,15 @@ protected:
     void resizeEvent(QResizeEvent* e) override
     {
         QLabel::resizeEvent(e);
+        QLabel::setText(elided());
+    }
+
+    // Text set before the first layout is elided against a width the label
+    // does not have yet, which can leave it showing a single character. By
+    // showEvent the real width is known.
+    void showEvent(QShowEvent* e) override
+    {
+        QLabel::showEvent(e);
         QLabel::setText(elided());
     }
 

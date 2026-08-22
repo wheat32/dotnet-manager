@@ -214,13 +214,6 @@ jobs:
             | `dotnet-manager-linux-x86_64.tar.gz` | Native build; extract over `/usr` or a prefix of your choice |
             | `io.github.wheat32.DotnetManager.flatpak` | Flatpak bundle |
 
-            ### Requirements
-
-            .NET Manager installs into `/usr/share/dotnet`, which needs administrator
-            rights. It asks for them through **pkexec**, so polkit must be installed
-            (`polkit` on Arch, `policykit-1` on Debian and Ubuntu). The app itself never
-            needs to be run as root.
-
             ### AppImage
 
             ```bash
@@ -238,16 +231,14 @@ jobs:
 
             ### Flatpak
 
-            The Flatpak manages the host's .NET installation through `flatpak-spawn --host`,
-            so it needs the `org.freedesktop.Flatpak` permission its manifest requests.
+            The Flatpak manages the host's .NET installation through `flatpak-spawn --host`,             so it needs the `org.freedesktop.Flatpak` permission its manifest requests.
 
             ```bash
             flatpak install io.github.wheat32.DotnetManager.flatpak
             flatpak run io.github.wheat32.DotnetManager
             ```
 
-            > See the [README](https://github.com/${{ github.repository }}/blob/main/README.md)
-            > for requirements and usage.
+            > See the [README](https://github.com/${{ github.repository }}/blob/main/README.md) for requirements and usage.
           files: |
             dotnet-manager-${{ steps.tag.outputs.VERSION }}-x86_64.AppImage
             dotnet-manager-linux-x86_64.tar.gz

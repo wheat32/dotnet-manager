@@ -74,13 +74,15 @@ AvailablePanel::AvailablePanel(ReleaseCatalog* catalog, QWidget* parent)
     buildUi();
 
     connect(m_catalog, &ReleaseCatalog::indexReady, this,
-            [this](const QList<ReleaseChannel>& channels) {
+            [this](const QList<ReleaseChannel>& channels)
+            {
                 m_channels = channels;
                 rebuildTree();
             });
 
     connect(m_catalog, &ReleaseCatalog::channelReady, this,
-            [this](const QString& channelKey, const QList<AvailableRelease>& releases) {
+            [this](const QString& channelKey, const QList<AvailableRelease>& releases)
+            {
                 m_releasesByChannel.insert(channelKey, releases);
 
                 // Only the channel that just arrived is repopulated, so an
@@ -105,11 +107,13 @@ AvailablePanel::AvailablePanel(ReleaseCatalog* catalog, QWidget* parent)
             });
 
     connect(m_catalog, &ReleaseCatalog::fetchFailed, this,
-            [this](const QString& context, const QString& message) {
+            [this](const QString& context, const QString& message)
+            {
                 m_status->setText(tr("Could not load the %1: %2").arg(context, message));
             });
 
-    connect(m_catalog, &ReleaseCatalog::busyChanged, this, [this](const bool busy) {
+    connect(m_catalog, &ReleaseCatalog::busyChanged, this, [this](const bool busy)
+    {
         if (busy)
         {
             m_status->setText(tr("Loading release information..."));
@@ -121,7 +125,10 @@ AvailablePanel::AvailablePanel(ReleaseCatalog* catalog, QWidget* parent)
     });
 
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-            [this] { refreshIcons(); });
+            [this]
+            {
+                refreshIcons();
+            });
 }
 
 void AvailablePanel::buildUi()
@@ -140,14 +147,18 @@ void AvailablePanel::buildUi()
     m_kind->addItem(tr("SDKs and runtimes"), FILTER_ALL);
     m_kind->addItem(tr("SDKs only"), FILTER_SDK);
     m_kind->addItem(tr("Runtimes only"), FILTER_RUNTIME);
-    connect(m_kind, &QComboBox::currentIndexChanged, this, [this] { rebuildTree(); });
+    connect(m_kind, &QComboBox::currentIndexChanged, this, [this]
+    {
+        rebuildTree();
+    });
     filters->addWidget(m_kind);
 
     m_showPreview = new QCheckBox(tr("Show pre-releases"), this);
     m_showPreview->setToolTip(tr("Preview and release-candidate builds. Supported for "
                                  "evaluation only."));
     m_showPreview->setChecked(AppConfig::instance().showPrereleases());
-    connect(m_showPreview, &QCheckBox::toggled, this, [this](const bool on) {
+    connect(m_showPreview, &QCheckBox::toggled, this, [this](const bool on)
+    {
         AppConfig::instance().setShowPrereleases(on);
         rebuildTree();
     });
@@ -158,7 +169,8 @@ void AvailablePanel::buildUi()
                                "tested as a release. There is no version number to pick from, "
                                "so each channel offers a single row."));
     m_showDaily->setChecked(AppConfig::instance().showDailyBuilds());
-    connect(m_showDaily, &QCheckBox::toggled, this, [this](const bool on) {
+    connect(m_showDaily, &QCheckBox::toggled, this, [this](const bool on)
+    {
         AppConfig::instance().setShowDailyBuilds(on);
         rebuildTree();
     });
@@ -167,7 +179,8 @@ void AvailablePanel::buildUi()
     m_showUnsupported = new QCheckBox(tr("Show out-of-support"), this);
     m_showUnsupported->setToolTip(tr("Channels that no longer receive security fixes."));
     m_showUnsupported->setChecked(AppConfig::instance().showUnsupported());
-    connect(m_showUnsupported, &QCheckBox::toggled, this, [this](const bool on) {
+    connect(m_showUnsupported, &QCheckBox::toggled, this, [this](const bool on)
+    {
         AppConfig::instance().setShowUnsupported(on);
         rebuildTree();
     });
@@ -190,9 +203,13 @@ void AvailablePanel::buildUi()
     m_tree->setColumnWidth(COLUMN_STATE, STATE_COLUMN_WIDTH);
     root->addWidget(m_tree, 1);
 
-    connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this] { updateButtons(); });
+    connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this]
+    {
+        updateButtons();
+    });
 
-    connect(m_tree, &QTreeWidget::itemExpanded, this, [this](QTreeWidgetItem* item) {
+    connect(m_tree, &QTreeWidget::itemExpanded, this, [this](QTreeWidgetItem* item)
+    {
         if (item->data(COLUMN_NAME, ROW_KIND_ROLE).toInt() != ROW_KIND_CHANNEL)
         {
             return;
@@ -215,12 +232,18 @@ void AvailablePanel::buildUi()
 
     m_updateAll = new QPushButton(tr("Update everything"), this);
     connect(m_updateAll, &QPushButton::clicked, this,
-            [this] { confirmUpdateEverything(); });
+            [this]
+            {
+                confirmUpdateEverything();
+            });
     buttons->addWidget(m_updateAll);
 
     m_install = new QPushButton(tr("Install"), this);
     m_install->setObjectName(QStringLiteral("primaryButton"));
-    connect(m_install, &QPushButton::clicked, this, [this] { performCurrentRowAction(); });
+    connect(m_install, &QPushButton::clicked, this, [this]
+    {
+        performCurrentRowAction();
+    });
     buttons->addWidget(m_install);
 
     root->addLayout(buttons);
@@ -1015,7 +1038,8 @@ UpdatePlan AvailablePanel::buildUpdateEverythingPlan() const
 
     // Actionable rows first, so the dialog opens on what will actually happen.
     std::stable_sort(plan.begin(), plan.end(),
-                     [](const PlannedChange& left, const PlannedChange& right) {
+                     [](const PlannedChange& left, const PlannedChange& right)
+                     {
                          return left.isActionable() && right.isActionable() == false;
                      });
     return plan;
