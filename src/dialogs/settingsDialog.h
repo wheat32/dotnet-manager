@@ -49,9 +49,6 @@ private:
     QComboBox* m_density = nullptr;
 
     NumberSpinner* m_cacheHours = nullptr;
-    ToggleWithStatus* m_showPrereleases = nullptr;
-    ToggleWithStatus* m_showDailyBuilds = nullptr;
-    ToggleWithStatus* m_showUnsupported = nullptr;
 
     ToggleWithStatus* m_confirmBeforeInstall = nullptr;
     ToggleWithStatus* m_logToFile = nullptr;
