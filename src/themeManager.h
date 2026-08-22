@@ -40,6 +40,9 @@ public:
     [[nodiscard]] QColor disabledIconColor() const;
     // Accent used for highlights and links.
     [[nodiscard]] QColor accentColor() const;
+    // The recessed background a custom-painted control sits in, matching the
+    // input colour the stylesheets use.
+    [[nodiscard]] QColor grooveColor() const;
 
 signals:
     // Emitted after the stylesheet swap, so widgets holding rendered SVG

@@ -36,8 +36,10 @@ public:
     void refresh();
 
 signals:
-    // The user asked to remove a component that is safe to remove.
-    void removeRequested(const InstalledComponent& component);
+    // The user asked to remove one or more components. Versions the package
+    // manager owns are included: the main window hands those to the package
+    // manager rather than deleting their files.
+    void removeRequested(const QList<InstalledComponent>& components);
     // The user asked to change which SDK is the default.
     void setDefaultRequested(const InstalledComponent& component);
     void clearDefaultRequested();
@@ -48,9 +50,12 @@ private:
     void updateButtons() const;
     void refreshIcons() const;
 
-    // The component behind the selected row, or nullopt when a group header
-    // or nothing is selected.
+    // The component behind the current row, or nullptr when a group header or
+    // nothing is selected.
     [[nodiscard]] const InstalledComponent* selectedComponent() const;
+    // Every selected component. Ctrl-click selects more than one, and the
+    // only action that makes sense for a set is removal.
+    [[nodiscard]] QList<InstalledComponent> selectedComponents() const;
 
     QTreeWidget* m_tree = nullptr;
     QLabel* m_summary = nullptr;

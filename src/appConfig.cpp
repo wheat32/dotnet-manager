@@ -88,6 +88,10 @@ void AppConfig::load()
     m_logToFile            = obj.value(QStringLiteral("log_to_file")).toBool(false);
 
     m_installRoot       = obj.value(QStringLiteral("install_root")).toString();
+    m_keepDefaultSdkOnInstall =
+        obj.value(QStringLiteral("keep_default_sdk_on_install")).toBool(true);
+    m_defaultRollForward =
+        obj.value(QStringLiteral("default_roll_forward")).toString(m_defaultRollForward);
     m_outputPaneEnabled = obj.value(QStringLiteral("output_pane_enabled")).toBool(false);
     m_outputPaneOpen    = obj.value(QStringLiteral("output_pane_open")).toBool(true);
 
@@ -110,6 +114,9 @@ void AppConfig::logLoadedConfig() const
     DBG_SETTINGS(QStringLiteral("  log_to_file            = ") + boolText(m_logToFile));
     DBG_SETTINGS(QStringLiteral("  install_root           = ")
                  + (m_installRoot.isEmpty() ? QStringLiteral("(default)") : m_installRoot));
+    DBG_SETTINGS(QStringLiteral("  keep_default_sdk       = ")
+                 + boolText(m_keepDefaultSdkOnInstall));
+    DBG_SETTINGS(QStringLiteral("  default_roll_forward   = ") + m_defaultRollForward);
     DBG_SETTINGS(QStringLiteral("  output_pane_enabled    = ") + boolText(m_outputPaneEnabled));
     DBG_SETTINGS(QStringLiteral("  output_pane_open       = ") + boolText(m_outputPaneOpen));
 }
@@ -131,6 +138,8 @@ bool AppConfig::save() const
 
     obj[QStringLiteral("confirm_before_install")] = m_confirmBeforeInstall;
     obj[QStringLiteral("log_to_file")]            = m_logToFile;
+    obj[QStringLiteral("keep_default_sdk_on_install")] = m_keepDefaultSdkOnInstall;
+    obj[QStringLiteral("default_roll_forward")]   = m_defaultRollForward;
     obj[QStringLiteral("output_pane_enabled")]    = m_outputPaneEnabled;
     obj[QStringLiteral("output_pane_open")]       = m_outputPaneOpen;
 
@@ -263,6 +272,27 @@ void AppConfig::setInstallRoot(const QString& value)
     (void)save();
 }
 
+bool AppConfig::keepDefaultSdkOnInstall() const { return m_keepDefaultSdkOnInstall; }
+
+void AppConfig::setKeepDefaultSdkOnInstall(const bool value)
+{
+    if (m_keepDefaultSdkOnInstall == value) return;
+    DBG_SETTINGS(QStringLiteral("Setting changed: keep_default_sdk_on_install = ")
+                 + boolText(value));
+    m_keepDefaultSdkOnInstall = value;
+    (void)save();
+}
+
+QString AppConfig::defaultRollForward() const { return m_defaultRollForward; }
+
+void AppConfig::setDefaultRollForward(const QString& value)
+{
+    if (value.isEmpty() || m_defaultRollForward == value) return;
+    DBG_SETTINGS(QStringLiteral("Setting changed: default_roll_forward = ") + value);
+    m_defaultRollForward = value;
+    (void)save();
+}
+
 bool AppConfig::outputPaneEnabled() const { return m_outputPaneEnabled; }
 
 void AppConfig::setOutputPaneEnabled(const bool value)
@@ -320,6 +350,8 @@ void AppConfig::resetToDefaults()
     m_logToFile            = false;
 
     m_installRoot.clear();
+    m_keepDefaultSdkOnInstall = true;
+    m_defaultRollForward = QStringLiteral("latestPatch");
     m_outputPaneEnabled = false;
     m_outputPaneOpen    = true;
 

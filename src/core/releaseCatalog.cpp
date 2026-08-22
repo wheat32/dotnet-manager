@@ -135,7 +135,8 @@ QList<AvailableRelease> parseChannelReleases(const QByteArray& body, const QStri
     }
 
     std::sort(releases.begin(), releases.end(),
-              [](const AvailableRelease& left, const AvailableRelease& right) {
+              [](const AvailableRelease& left, const AvailableRelease& right)
+              {
                   if (left.kind != right.kind) return left.kind == ComponentKind::Sdk;
                   if (left.frameworkName != right.frameworkName)
                   {
@@ -272,7 +273,8 @@ void ReleaseCatalog::request(const QString& url, const QString& cacheFileName,
     setPending(1);
 
     QNetworkReply* reply = m_network->get(networkRequest);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, cacheFileName, context, onBody] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, cacheFileName, context, onBody]
+    {
         reply->deleteLater();
         setPending(-1);
 
@@ -307,7 +309,8 @@ void ReleaseCatalog::request(const QString& url, const QString& cacheFileName,
 void ReleaseCatalog::fetchIndex(const bool forceRefresh)
 {
     request(QString::fromLatin1(RELEASES_INDEX_URL), QString::fromLatin1(INDEX_CACHE_FILE),
-            tr("release index"), forceRefresh, [this](const QByteArray& body) {
+            tr("release index"), forceRefresh, [this](const QByteArray& body)
+            {
                 QList<ReleaseChannel> channels;
 
                 const QJsonObject root = QJsonDocument::fromJson(body).object();
@@ -345,7 +348,8 @@ void ReleaseCatalog::fetchIndex(const bool forceRefresh)
                 }
 
                 std::sort(channels.begin(), channels.end(),
-                          [](const ReleaseChannel& left, const ReleaseChannel& right) {
+                          [](const ReleaseChannel& left, const ReleaseChannel& right)
+                          {
                               return DotnetVersion(left.channelKey)
                                      > DotnetVersion(right.channelKey);
                           });
@@ -366,7 +370,8 @@ void ReleaseCatalog::fetchChannel(const QString& channelKey, const bool forceRef
     const QString cacheFile = QStringLiteral("releases-%1.json").arg(channelKey);
 
     request(url, cacheFile, tr("release list for .NET %1").arg(channelKey), forceRefresh,
-            [this, channelKey](const QByteArray& body) {
+            [this, channelKey](const QByteArray& body)
+            {
                 const QList<AvailableRelease> releases = parseChannelReleases(body, channelKey);
                 DBG_NET(QStringLiteral("Channel %1: %2 release entries")
                             .arg(channelKey, QString::number(releases.size())));

@@ -8,15 +8,18 @@ namespace
 // side without the other produces a UI whose padding and margins disagree.
 constexpr DensityMetrics COMPACT_METRICS = {
     .pageMargin = 8, .pageSpacing = 6, .dialogSpacing = 6,
-    .tableRowHeight = 24, .spinnerHeight = 28, .toolbarHeight = 40};
+    .tableRowHeight = 24, .spinnerHeight = 28, .toolbarHeight = 40,
+    .progressHeight = 8};
 
 constexpr DensityMetrics DEFAULT_METRICS = {
     .pageMargin = 12, .pageSpacing = 10, .dialogSpacing = 10,
-    .tableRowHeight = 30, .spinnerHeight = 34, .toolbarHeight = 48};
+    .tableRowHeight = 30, .spinnerHeight = 34, .toolbarHeight = 48,
+    .progressHeight = 10};
 
 constexpr DensityMetrics COMFORTABLE_METRICS = {
     .pageMargin = 18, .pageSpacing = 14, .dialogSpacing = 14,
-    .tableRowHeight = 38, .spinnerHeight = 40, .toolbarHeight = 56};
+    .tableRowHeight = 38, .spinnerHeight = 40, .toolbarHeight = 56,
+    .progressHeight = 13};
 } // namespace
 
 QString uiDensityKey(const UiDensity density)

@@ -64,7 +64,10 @@ ToggleSwitch::ToggleSwitch(QWidget* parent) : QWidget(parent)
     m_anim->setEasingCurve(QEasingCurve::InOutQuad);
 
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-            [this] { update(); });
+            [this]
+            {
+                update();
+            });
 }
 
 void ToggleSwitch::setOn(const bool on, const bool animate)

@@ -35,6 +35,8 @@ struct DensityMetrics
     int spinnerHeight;
     // Height of the toolbar strip across the top of the window.
     int toolbarHeight;
+    // Height of the activity bar shown during an operation.
+    int progressHeight;
 };
 
 inline constexpr std::array<UiDensity, 3> ALL_UI_DENSITIES = {

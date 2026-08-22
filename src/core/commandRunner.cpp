@@ -81,6 +81,9 @@ CommandResult CommandRunner::runCapture(const QString& program, const QStringLis
     process.setProcessEnvironment(childEnvironment());
     process.setProgram(program);
     process.setArguments(args);
+    // Nothing here can answer a question, so a child that asks one should see
+    // end-of-file and give up rather than wait for input that never comes.
+    process.setStandardInputFile(QProcess::nullDevice());
     process.start();
 
     if (process.waitForStarted(timeoutMs) == false)
@@ -127,14 +130,21 @@ bool CommandRunner::start(const QString& program, const QStringList& args)
 
     m_process = new QProcess(this);
     m_process->setProcessEnvironment(childEnvironment());
+    // See runCapture: no stdin, so an unexpected prompt fails fast instead of
+    // stalling the operation with no way out.
+    m_process->setStandardInputFile(QProcess::nullDevice());
     // dotnet-install.sh reports progress on stdout and diagnostics on stderr;
     // the user wants them in the order they actually happened.
     m_process->setProcessChannelMode(QProcess::MergedChannels);
 
-    connect(m_process, &QProcess::readyReadStandardOutput, this, [this] { drainBuffer(false); });
+    connect(m_process, &QProcess::readyReadStandardOutput, this, [this]
+    {
+        drainBuffer(false);
+    });
 
     connect(m_process, &QProcess::finished, this,
-            [this](const int exitCode, const QProcess::ExitStatus status) {
+            [this](const int exitCode, const QProcess::ExitStatus status)
+            {
                 drainBuffer(true);
                 const bool ok = status == QProcess::NormalExit && m_canceled == false;
                 DBG_PROC(QStringLiteral("Finished (%1): exit=%2")
@@ -143,7 +153,8 @@ bool CommandRunner::start(const QString& program, const QStringList& args)
             });
 
     connect(m_process, &QProcess::errorOccurred, this,
-            [this](const QProcess::ProcessError error) {
+            [this](const QProcess::ProcessError error)
+            {
                 if (error != QProcess::FailedToStart) return;
                 emit outputLine(tr("Failed to start %1: %2")
                                     .arg(m_program, m_process->errorString()));

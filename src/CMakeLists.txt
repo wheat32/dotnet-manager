@@ -134,6 +134,8 @@ set(SOURCES
         core/installRunner.cpp
         core/installedCatalog.h
         core/installedCatalog.cpp
+        core/operationPhase.h
+        core/operationPhase.cpp
         core/packageManager.h
         core/packageManager.cpp
         core/releaseCatalog.h
@@ -152,16 +154,21 @@ set(SOURCES
         dialogs/aboutDialog.cpp
         dialogs/componentSelectDialog.h
         dialogs/componentSelectDialog.cpp
+        dialogs/packageRemoveDialog.h
+        dialogs/packageRemoveDialog.cpp
         dialogs/setDefaultDialog.h
         dialogs/setDefaultDialog.cpp
         dialogs/settingsDialog.h
         dialogs/settingsDialog.cpp
         dialogs/updatePlanDialog.h
         dialogs/updatePlanDialog.cpp
+        widgets/barberProgress.h
         widgets/elidaLabel.h
         widgets/infoBanner.h
+        widgets/labelFit.h
         widgets/numberSpinner.h
         widgets/operationLog.h
+        widgets/operationStatus.h
         widgets/svgIconButton.h
         widgets/toastNotification.h
         widgets/toggleSwitch.h

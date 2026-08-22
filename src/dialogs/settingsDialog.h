@@ -55,6 +55,8 @@ private:
 
     QLineEdit* m_installRoot = nullptr;
     QLabel* m_installRootStatus = nullptr;
+    QComboBox* m_defaultRollForward = nullptr;
+    ToggleWithStatus* m_keepDefaultSdk = nullptr;
     ToggleWithStatus* m_outputPaneEnabled = nullptr;
 
     // Set while loadValues() populates widgets, so their change signals do not

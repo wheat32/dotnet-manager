@@ -65,6 +65,18 @@ public:
     [[nodiscard]] QString installRoot() const;
     void setInstallRoot(const QString& value);
 
+    // .NET makes the newest installed SDK the default, so installing a newer
+    // one moves it. On, the app pins the previous default back afterwards -
+    // which means writing a ~/global.json the user did not ask for, so it is
+    // a setting rather than unconditional behavior.
+    [[nodiscard]] bool keepDefaultSdkOnInstall() const;
+    void setKeepDefaultSdkOnInstall(bool value);
+
+    // The global.json rollForward policy used when this app sets a default
+    // SDK on the user's behalf, and preselected in the Set default dialog.
+    [[nodiscard]] QString defaultRollForward() const;
+    void setDefaultRollForward(const QString& value);
+
     // Whether the output pane exists at all. Off means the pane is not shown
     // under any circumstance and its toolbar button is not offered - not even
     // while an operation is running. On means it is available, and the toolbar
@@ -110,6 +122,8 @@ private:
     bool m_logToFile = false;
 
     QString m_installRoot;
+    bool m_keepDefaultSdkOnInstall = true;
+    QString m_defaultRollForward = QStringLiteral("latestPatch");
     bool m_outputPaneEnabled = false;
     bool m_outputPaneOpen = true;
 

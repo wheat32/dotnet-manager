@@ -22,7 +22,10 @@ public:
         refreshIcon();
 
         connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-                [this] { refreshIcon(); });
+                [this]
+                {
+                    refreshIcon();
+                });
     }
 
     void setResource(const QString& resource)

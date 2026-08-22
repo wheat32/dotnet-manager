@@ -53,15 +53,28 @@ public:
         btnLayout->addWidget(m_downBtn);
         outer->addWidget(btnFrame);
 
-        connect(m_upBtn,   &QPushButton::clicked, this, [this] { step(+1); });
-        connect(m_downBtn, &QPushButton::clicked, this, [this] { step(-1); });
+        connect(m_upBtn,   &QPushButton::clicked, this, [this]
+        {
+            step(+1);
+        });
+        connect(m_downBtn, &QPushButton::clicked, this, [this]
+        {
+            step(-1);
+        });
 
         connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-                [this] { refreshArrowIcons(); });
+                [this]
+                {
+                    refreshArrowIcons();
+                });
         connect(&ThemeManager::instance(), &ThemeManager::densityChanged, this,
-                [this] { applyDensity(); });
+                [this]
+                {
+                    applyDensity();
+                });
 
-        connect(m_display, &QLineEdit::editingFinished, this, [this]() {
+        connect(m_display, &QLineEdit::editingFinished, this, [this]()
+        {
             bool ok = false;
             const int val = m_display->text().toInt(&ok);
             if (ok)

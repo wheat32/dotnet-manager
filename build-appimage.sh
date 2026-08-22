@@ -14,7 +14,7 @@
 #
 # Requirements (install with your package manager before running):
 #   cmake, ninja-build, python3, python3-venv, wget, binutils (ar), gcc
-#   (Qt itself is fetched via aqtinstall — see below — not from the system.)
+#   (Qt itself is fetched via aqtinstall - see below - not from the system.)
 #
 # Set DOTNET_MANAGER_SYSTEM_QT=1 to build against the distro's Qt instead. It
 # must be 6.7 or newer, which CMake checks. This is automatic on architectures
@@ -68,7 +68,7 @@ fi
 
 if [[ -z "${DOTNET_MANAGER_SYSTEM_QT:-}" ]]; then
     python3 -c "import venv" >/dev/null 2>&1 \
-        || die "python3 venv module not found — install python3-venv (Debian/Ubuntu)"
+        || die "python3 venv module not found - install python3-venv (Debian/Ubuntu)"
 fi
 
 # -- Install Qt via aqt ---------------------------------------------------------
@@ -104,7 +104,7 @@ else
     QT_DIR="${QT_CACHE}/${QT_VERSION}/gcc_64"
 
     # qtsvg and qtwayland (the platform plugin) ship in the base install as of at
-    # least Qt 6.10+ — no -m addon modules needed; requesting them by name errors.
+    # least Qt 6.10+ - no -m addon modules needed; requesting them by name errors.
     if [[ ! -x "${QT_DIR}/bin/qmake6" ]]; then
         info "Installing Qt ${QT_VERSION} (${QT_ARCH}) via aqt..."
         "${AQT_VENV}/bin/aqt" install-qt linux desktop "${QT_VERSION}" "${QT_ARCH}" \
@@ -147,7 +147,7 @@ cmake --install "${BUILD_ROOT}/native" --prefix "${APPDIR}/usr"
 
 # -- Desktop integration -------------------------------------------------------
 # The CMake install already lays these out under the app-id name, so there is
-# nothing to rename or patch here — only the copies AppImage wants at the
+# nothing to rename or patch here - only the copies AppImage wants at the
 # AppDir root.
 DESKTOP_DST="${APPDIR}/usr/share/applications/${APP_ID}.desktop"
 ICON_DIR="${APPDIR}/usr/share/icons/hicolor/scalable/apps"
@@ -193,7 +193,7 @@ info "Bundling Qt libraries..."
 # queries it to locate Qt's own libs and plugins.
 if [[ -z "${QMAKE:-}" ]]; then
     QMAKE=$(command -v qmake6 2>/dev/null || command -v qmake 2>/dev/null || true)
-    [[ -n "${QMAKE}" ]] || die "qmake6/qmake not found — install Qt 6 development tools"
+    [[ -n "${QMAKE}" ]] || die "qmake6/qmake not found - install Qt 6 development tools"
     export QMAKE
 fi
 
@@ -245,7 +245,7 @@ GLIBC_EXCLUDELIST='^(ld-linux(-x86-64|-aarch64)?\.so\.[0-9]+|libc\.so\.6|libm\.s
 # Qt loads libssl at runtime through its OpenSSL backend plugin
 # (libqopensslbackend.so), not as a link-time ELF dependency, so linuxdeploy
 # does not pick it up automatically. Without these the app starts fine and then
-# fails every HTTPS request — which for this app means an empty list of
+# fails every HTTPS request - which for this app means an empty list of
 # available .NET versions and no obvious cause.
 info "Bundling Qt SSL libraries..."
 for lib in libssl.so.3 libcrypto.so.3; do
@@ -254,12 +254,12 @@ for lib in libssl.so.3 libcrypto.so.3; do
         cp -n "${src}" "${APPDIR}/usr/lib/"
         info "  Bundled: ${lib} (${src})"
     else
-        warn "  ${lib} not found via ldconfig — fetching release metadata will fail"
+        warn "  ${lib} not found via ldconfig - fetching release metadata will fail"
     fi
 done
 
 if ! ls "${APPDIR}"/usr/plugins/tls/*.so >/dev/null 2>&1; then
-    warn "No Qt TLS plugin was bundled — fetching release metadata will fail."
+    warn "No Qt TLS plugin was bundled - fetching release metadata will fail."
 fi
 
 # -- Extra platform plugins ----------------------------------------------------
@@ -322,7 +322,7 @@ for _wayland_dir in "${QT_PLUGIN_SEARCH[@]}"; do
     fi
 done
 
-# linuxdeploy may have overwritten AppRun — restore ours.
+# linuxdeploy may have overwritten AppRun - restore ours.
 cp "${SCRIPT_DIR}/appimage/AppRun" "${APPDIR}/AppRun"
 chmod +x "${APPDIR}/AppRun"
 

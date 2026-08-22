@@ -24,6 +24,9 @@ constexpr QColor LIGHT_ICON{0x1D, 0x24, 0x30};
 constexpr QColor LIGHT_ICON_DISABLED{0xA8, 0xAE, 0xBA};
 constexpr QColor LIGHT_ACCENT{0x51, 0x2B, 0xD4};       // .NET brand purple
 
+constexpr QColor DARK_GROOVE{0x22, 0x26, 0x2F};        // input
+constexpr QColor LIGHT_GROOVE{0xDF, 0xE3, 0xEA};       // border
+
 QString readSheet(const QString& resource)
 {
     QFile file(resource);
@@ -47,7 +50,8 @@ ThemeManager::ThemeManager()
     // Following the desktop only matters in System mode; apply() decides
     // whether to act on it.
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this,
-            [this](Qt::ColorScheme) {
+            [this](Qt::ColorScheme)
+            {
                 if (m_requestedTheme == AppConfig::Theme::System)
                 {
                     rebuild(systemPrefersDark(), m_density);
@@ -128,3 +132,5 @@ QColor ThemeManager::disabledIconColor() const
 }
 
 QColor ThemeManager::accentColor() const { return m_dark ? DARK_ACCENT : LIGHT_ACCENT; }
+
+QColor ThemeManager::grooveColor() const { return m_dark ? DARK_GROOVE : LIGHT_GROOVE; }

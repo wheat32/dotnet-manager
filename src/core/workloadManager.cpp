@@ -96,7 +96,8 @@ WorkloadManager::WorkloadManager(QObject* parent)
 {
     connect(m_runner, &CommandRunner::outputLine, this, &WorkloadManager::outputLine);
 
-    connect(m_runner, &CommandRunner::finished, this, [this](const int exitCode, const bool ok) {
+    connect(m_runner, &CommandRunner::finished, this, [this](const int exitCode, const bool ok)
+    {
         if (ok && exitCode == 0)
         {
             emit finished(true, tr("%1 finished successfully.").arg(m_description));

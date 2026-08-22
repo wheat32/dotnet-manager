@@ -1,6 +1,6 @@
 # .NET Manager
 
-A Qt6 GUI for managing .NET on any Linux distribution — install and remove SDKs
+A Qt6 GUI for managing .NET on any Linux distribution - install and remove SDKs
 and runtimes, choose which SDK is the default, and manage SDK workloads.
 
 > **Disclaimer:** This project is an independent community effort and is in no
@@ -22,7 +22,7 @@ Microsoft already ships and shows you what they said:
 | Workloads | The `dotnet workload` command |
 
 That is deliberate. Support dates, feature bands, roll-forward rules and the
-workload catalog all change on Microsoft's schedule — anything reimplemented
+workload catalog all change on Microsoft's schedule - anything reimplemented
 here would quietly go stale.
 
 ---
@@ -32,7 +32,7 @@ here would quietly go stale.
 ### Installed versions
 - Lists every SDK and shared runtime in your .NET root, grouped by kind
 - **Detects which versions your package manager installed** and shows them
-  read-only — removing their files here would leave your package database
+  read-only - removing their files here would leave your package database
   describing files that are gone. The owning package is named on the row.
 - The default SDK is marked in bold with a star, and it is determined by asking
   `dotnet` rather than by guessing at the roll-forward rules
@@ -45,13 +45,13 @@ here would quietly go stale.
 - Expand a channel to see every SDK and runtime it has shipped, newest first,
   with release dates and security-fix markers
 - Checkboxes for **pre-releases**, **daily builds** and **out-of-support
-  channels** — general availability releases are always shown
+  channels** - general availability releases are always shown
 - Release metadata is cached on disk, so the app opens instantly and keeps
   working offline
 
 ### Workloads
 - Installed and available workloads, driven entirely by `dotnet workload`
-- **Nothing about workloads is hardcoded** — the table columns are the headers
+- **Nothing about workloads is hardcoded** - the table columns are the headers
   the CLI printed, and the action buttons are built from the verbs
   `dotnet workload --help` advertises. A workload or a column added by a future
   SDK appears on its own.
@@ -108,7 +108,7 @@ here would quietly go stale.
 
 Everything goes to **`/usr/share/dotnet`** by default. That is where Microsoft's
 own `.deb` and `.rpm` packages put .NET, where Arch's `dotnet-sdk` package puts
-it, and what the .NET host resolver is built to look for — so the `dotnet` on
+it, and what the .NET host resolver is built to look for - so the `dotnet` on
 your `PATH` sees what this app installs without any extra configuration.
 
 You can point it somewhere else in **Settings → System → Install location**, but
@@ -135,8 +135,8 @@ wins, so your default can never override a repository's pinned SDK.
 | Qt 6.7+ (Core, Gui, Widgets, Network, Svg) | UI framework |
 | `polkit` (`pkexec`) | Authorizing writes to `/usr/share/dotnet`. **Required** for installing and removing; the app itself never runs as root |
 | `curl` or `wget` | Used by `dotnet-install.sh` to download packages |
-| A package manager | **Optional** — `yay`, `paru`, `pacman`, `apt`, `dnf`, `zypper`, `apk`, `xbps` or `emerge`, used only to detect which versions the distribution owns |
-| `dotnet` | **Optional** — only needed for the Workloads tab and for resolving the default SDK. The app can install .NET on a machine that has none |
+| A package manager | **Optional** - `yay`, `paru`, `pacman`, `apt`, `dnf`, `zypper`, `apk`, `xbps` or `emerge`, used only to detect which versions the distribution owns |
+| `dotnet` | **Optional** - only needed for the Workloads tab and for resolving the default SDK. The app can install .NET on a machine that has none |
 
 The app asks for administrator rights through **pkexec**, so polkit owns the
 authentication prompt and this app never sees a password.
@@ -185,19 +185,19 @@ cmake --build build --parallel
 
 The resulting binary is `build/dotnet-manager`.
 
-### Dependencies — Arch Linux
+### Dependencies - Arch Linux
 
 ```bash
 sudo pacman -S qt6-base qt6-svg qt6-tools cmake ninja polkit
 ```
 
-### Dependencies — Ubuntu / Debian
+### Dependencies - Ubuntu / Debian
 
 ```bash
 sudo apt install qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools cmake ninja-build policykit-1
 ```
 
-Needs **Qt 6.7 or newer**. Ubuntu 24.04 ships Qt 6.4, which is too old — use
+Needs **Qt 6.7 or newer**. Ubuntu 24.04 ships Qt 6.4, which is too old - use
 25.04 or later, or install a newer Qt yourself.
 
 ### Packaging
@@ -226,7 +226,7 @@ AppImage inherits the glibc of the machine that built it.
 
 ## Author & Credits
 
-- **Nicholas Page** ([wheat32](https://github.com/wheat32)) — author
+- **Nicholas Page** ([wheat32](https://github.com/wheat32)) - author
 - Icons from [Bootstrap Icons](https://icons.getbootstrap.com/) (MIT License)
 - Built with [Qt 6](https://www.qt.io/)
 - Bundles Microsoft's [`dotnet-install.sh`](https://github.com/dotnet/install-scripts) (MIT License)

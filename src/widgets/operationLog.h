@@ -1,24 +1,24 @@
 #pragma once
 
+#include "../iconUtils.h"
+#include "../themeManager.h"
+
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPlainTextEdit>
-#include <QScrollBar>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QVBoxLayout>
 
-#include "../iconUtils.h"
-#include "../themeManager.h"
-
 // ---------------------------------------------------------------------------
-// The pane at the bottom of the window that shows what a long-running
-// operation is doing.
+// The console: the exact command that was run and everything it printed.
 //
-// Installing .NET means downloading a few hundred megabytes and unpacking
-// them as root. That takes long enough that a spinner is not an honest
-// answer, so the child process's own output is shown instead - including the
-// exact command that was run, which is what makes a failure reportable.
+// Installing .NET means downloading a few hundred megabytes and unpacking them
+// as root, and when that goes wrong the child's own output is the only thing
+// that says why. This pane is off by default and can be popped out into its
+// own window, so nothing an operation needs to stay usable lives here - see
+// OperationStatus for the progress strip and Cancel.
 // ---------------------------------------------------------------------------
 class OperationLog : public QFrame
 {
@@ -44,11 +44,11 @@ public:
         m_title->setObjectName(QStringLiteral("sectionLabel"));
         header->addWidget(m_title, 1);
 
-        m_cancel = new QPushButton(tr("Cancel"), this);
-        m_cancel->setObjectName(QStringLiteral("dangerButton"));
-        m_cancel->setEnabled(false);
-        connect(m_cancel, &QPushButton::clicked, this, &OperationLog::cancelRequested);
-        header->addWidget(m_cancel);
+        m_popOut = new QPushButton(tr("Pop out"), this);
+        m_popOut->setToolTip(tr("Move the output into its own window"));
+        m_popOut->setIconSize({HEADER_ICON_PIXELS, HEADER_ICON_PIXELS});
+        connect(m_popOut, &QPushButton::clicked, this, &OperationLog::popOutRequested);
+        header->addWidget(m_popOut);
 
         m_clear = new QPushButton(tr("Clear"), this);
         connect(m_clear, &QPushButton::clicked, this, &OperationLog::clear);
@@ -65,20 +65,21 @@ public:
 
         refreshIcon();
         connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-                [this] { refreshIcon(); });
+                [this]
+                {
+                    refreshIcon();
+                });
     }
 
-    void beginOperation(const QString& description)
+    void beginOperation(const QString& description) const
     {
         m_title->setText(description);
-        m_cancel->setEnabled(true);
     }
 
     void endOperation(const QString& message)
     {
         appendLine(message);
         m_title->setText(tr("Output"));
-        m_cancel->setEnabled(false);
     }
 
     void appendLine(const QString& line)
@@ -88,25 +89,31 @@ public:
         m_view->verticalScrollBar()->setValue(m_view->verticalScrollBar()->maximum());
     }
 
-    void clear()
-    {
-        m_view->clear();
-    }
+    void clear() { m_view->clear(); }
+
+    // The button is meaningless once the pane is already in its own window.
+    void setPopOutAvailable(const bool available) const { m_popOut->setVisible(available); }
 
 signals:
-    void cancelRequested();
+    void popOutRequested();
 
 private:
     void refreshIcon() const
     {
-        m_icon->setPixmap(IconUtils::themedPixmap(QStringLiteral(":/assets/terminal.svg"),
-                                                  ThemeManager::instance().iconColor(),
-                                                  {HEADER_ICON_PIXELS, HEADER_ICON_PIXELS}));
+        const ThemeManager& theme = ThemeManager::instance();
+        const QSize size(HEADER_ICON_PIXELS, HEADER_ICON_PIXELS);
+
+        m_icon->setPixmap(
+            IconUtils::themedPixmap(QStringLiteral(":/assets/terminal.svg"),
+                                    theme.iconColor(), size));
+        m_popOut->setIcon(IconUtils::themedIcon(
+            QStringLiteral(":/assets/box-arrow-up-right.svg"), theme.iconColor(),
+            theme.disabledIconColor(), size));
     }
 
     QLabel* m_icon = nullptr;
     QLabel* m_title = nullptr;
-    QPushButton* m_cancel = nullptr;
+    QPushButton* m_popOut = nullptr;
     QPushButton* m_clear = nullptr;
     QPlainTextEdit* m_view = nullptr;
 };

@@ -33,9 +33,15 @@ InstalledPanel::InstalledPanel(QWidget* parent) : QWidget(parent)
     buildUi();
 
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-            [this] { refreshIcons(); });
+            [this]
+            {
+                refreshIcons();
+            });
     connect(&ThemeManager::instance(), &ThemeManager::densityChanged, this,
-            [this] { rebuildTree(); });
+            [this]
+            {
+                rebuildTree();
+            });
 }
 
 void InstalledPanel::buildUi()
@@ -58,7 +64,7 @@ void InstalledPanel::buildUi()
     m_tree->setHeaderLabels({tr("Version"), tr("Status"), tr("Installed by")});
     m_tree->setRootIsDecorated(true);
     m_tree->setUniformRowHeights(true);
-    m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_tree->setAlternatingRowColors(true);
     m_tree->header()->setStretchLastSection(false);
     m_tree->header()->setSectionResizeMode(COLUMN_NAME, QHeaderView::Stretch);
@@ -66,7 +72,10 @@ void InstalledPanel::buildUi()
     m_tree->setColumnWidth(COLUMN_SOURCE, SOURCE_COLUMN_WIDTH);
     root->addWidget(m_tree, 1);
 
-    connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this] { updateButtons(); });
+    connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this]
+    {
+        updateButtons();
+    });
 
     m_summary = new QLabel(this);
     m_summary->setObjectName(QStringLiteral("hintLabel"));
@@ -78,7 +87,8 @@ void InstalledPanel::buildUi()
 
     m_setDefault = new QPushButton(tr("Set as default..."), this);
     m_setDefault->setObjectName(QStringLiteral("primaryButton"));
-    connect(m_setDefault, &QPushButton::clicked, this, [this] {
+    connect(m_setDefault, &QPushButton::clicked, this, [this]
+    {
         const InstalledComponent* component = selectedComponent();
         if (component == nullptr) return;
         emit setDefaultRequested(*component);
@@ -94,10 +104,11 @@ void InstalledPanel::buildUi()
 
     m_remove = new QPushButton(tr("Remove"), this);
     m_remove->setObjectName(QStringLiteral("dangerButton"));
-    connect(m_remove, &QPushButton::clicked, this, [this] {
-        const InstalledComponent* component = selectedComponent();
-        if (component == nullptr) return;
-        emit removeRequested(*component);
+    connect(m_remove, &QPushButton::clicked, this, [this]
+    {
+        const QList<InstalledComponent> components = selectedComponents();
+        if (components.isEmpty()) return;
+        emit removeRequested(components);
     });
     buttons->addWidget(m_remove);
 
@@ -169,6 +180,9 @@ void InstalledPanel::rebuildTree() const
             group = new QTreeWidgetItem(m_tree);
             group->setText(COLUMN_NAME, groupKey);
             group->setData(COLUMN_NAME, COMPONENT_INDEX_ROLE, -1);
+            // A heading is not a thing that can be removed, so it must not
+            // join a ctrl-click selection and silently contribute nothing.
+            group->setFlags(group->flags() & ~Qt::ItemIsSelectable);
             group->setFirstColumnSpanned(false);
             group->setExpanded(true);
             groups.insert(groupKey, group);
@@ -226,9 +240,20 @@ void InstalledPanel::rebuildTree() const
 
     if (m_defaultSdk.isValid() == false)
     {
-        m_summary->setText(m_defaultError.isEmpty()
-                               ? tr("No default SDK could be resolved.")
-                               : tr("No default SDK could be resolved: %1").arg(m_defaultError));
+        bool anySdk = false;
+        for (const InstalledComponent& component : m_components)
+        {
+            if (component.kind == ComponentKind::Sdk)
+            {
+                anySdk = true;
+                break;
+            }
+        }
+
+        // dotnet's own message here is several lines of resolver detail. The
+        // useful part is whether an SDK exists at all; the rest is in the log.
+        m_summary->setText(anySdk ? tr("No default SDK is set.")
+                                  : tr("No .NET SDK is installed."));
         return;
     }
 
@@ -243,6 +268,23 @@ void InstalledPanel::rebuildTree() const
 
     m_summary->setText(tr("SDK %1 is the default in your home directory.")
                            .arg(m_defaultSdk.toString()));
+}
+
+QList<InstalledComponent> InstalledPanel::selectedComponents() const
+{
+    QList<InstalledComponent> components;
+
+    const QList<QTreeWidgetItem*> selected = m_tree->selectedItems();
+    for (const QTreeWidgetItem* item : selected)
+    {
+        const int index = item->data(COLUMN_NAME, COMPONENT_INDEX_ROLE).toInt();
+        if (index < 0 || index >= m_components.size())
+        {
+            continue;
+        }
+        components.append(m_components.at(index));
+    }
+    return components;
 }
 
 const InstalledComponent* InstalledPanel::selectedComponent() const
@@ -263,18 +305,39 @@ const InstalledComponent* InstalledPanel::selectedComponent() const
 
 void InstalledPanel::updateButtons() const
 {
+    const QList<InstalledComponent> selected = selectedComponents();
+    const bool multiple = selected.size() > 1;
+
+    // With several rows selected the only action that means anything is
+    // removal, so the single-selection controls step out of the way rather
+    // than sitting there greyed with no explanation.
+    m_setDefault->setVisible(multiple == false);
+    m_clearDefault->setVisible(multiple == false);
+
     const InstalledComponent* component = selectedComponent();
 
     // Only an SDK has a default to set: which runtime an app gets is decided
     // by that app's own roll-forward policy, not by a machine-wide setting.
-    m_setDefault->setEnabled(component != nullptr && component->kind == ComponentKind::Sdk);
-    m_remove->setEnabled(component != nullptr && component->isPackageManaged() == false);
+    m_setDefault->setEnabled(multiple == false && component != nullptr
+                             && component->kind == ComponentKind::Sdk);
 
-    if (component != nullptr && component->isPackageManaged())
+    m_remove->setEnabled(selected.isEmpty() == false);
+    m_remove->setText(multiple ? tr("Remove %1 versions").arg(selected.size()) : tr("Remove"));
+
+    int packageManaged = 0;
+    for (const InstalledComponent& item : selected)
     {
-        m_remove->setToolTip(tr("%1 owns this version. Remove it with %2.")
-                                 .arg(component->owningPackage,
-                                      PackageManager::detect().displayName));
+        if (item.isPackageManaged())
+        {
+            ++packageManaged;
+        }
+    }
+
+    if (packageManaged > 0)
+    {
+        m_remove->setToolTip(tr("%n of these belong to a distribution package and will be "
+                                "handed to your package manager.",
+                                nullptr, packageManaged));
     }
     else
     {

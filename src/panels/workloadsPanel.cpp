@@ -64,7 +64,10 @@ WorkloadsPanel::WorkloadsPanel(WorkloadManager* manager, QWidget* parent)
     buildUi();
 
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-            [this] { refreshIcons(); });
+            [this]
+            {
+                refreshIcons();
+            });
 }
 
 void WorkloadsPanel::buildUi()
@@ -88,7 +91,10 @@ void WorkloadsPanel::buildUi()
     m_installed->verticalHeader()->setVisible(false);
     m_installed->setMinimumHeight(TABLE_MINIMUM_HEIGHT);
     m_installed->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    connect(m_installed, &QTableWidget::itemSelectionChanged, this, [this] { updateButtons(); });
+    connect(m_installed, &QTableWidget::itemSelectionChanged, this, [this]
+    {
+        updateButtons();
+    });
     root->addWidget(m_installed, INSTALLED_STRETCH);
 
     QHBoxLayout* searchRow = new QHBoxLayout();
@@ -101,11 +107,17 @@ void WorkloadsPanel::buildUi()
     m_search = new QLineEdit(this);
     m_search->setPlaceholderText(tr("Filter by name, e.g. maui"));
     m_search->setClearButtonEnabled(true);
-    connect(m_search, &QLineEdit::returnPressed, this, [this] { runSearch(); });
+    connect(m_search, &QLineEdit::returnPressed, this, [this]
+    {
+        runSearch();
+    });
     searchRow->addWidget(m_search, 1);
 
     m_searchButton = new QPushButton(tr("Search"), this);
-    connect(m_searchButton, &QPushButton::clicked, this, [this] { runSearch(); });
+    connect(m_searchButton, &QPushButton::clicked, this, [this]
+    {
+        runSearch();
+    });
     searchRow->addWidget(m_searchButton);
 
     root->addLayout(searchRow);
@@ -118,7 +130,10 @@ void WorkloadsPanel::buildUi()
     m_available->verticalHeader()->setVisible(false);
     m_available->setMinimumHeight(TABLE_MINIMUM_HEIGHT);
     m_available->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    connect(m_available, &QTableWidget::itemSelectionChanged, this, [this] { updateButtons(); });
+    connect(m_available, &QTableWidget::itemSelectionChanged, this, [this]
+    {
+        updateButtons();
+    });
     root->addWidget(m_available, AVAILABLE_STRETCH);
 
     m_notes = new QLabel(this);
@@ -195,7 +210,8 @@ void WorkloadsPanel::rebuildVerbButtons()
                                                   iconSize));
         }
 
-        connect(button, &QPushButton::clicked, this, [this, verb] {
+        connect(button, &QPushButton::clicked, this, [this, verb]
+        {
             emit verbRequested(verb, verbTakesWorkloadIds(verb) ? selectedIds() : QStringList());
         });
 

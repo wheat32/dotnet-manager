@@ -163,8 +163,10 @@ QSplitter::handle
 
 QTreeWidget,
 QTableWidget,
+QListWidget,
 QTreeView,
-QTableView
+QTableView,
+QListView
 {
     background-color: #ffffff;
     alternate-background-color: #f2f4f7;
@@ -178,13 +180,15 @@ QTableView
 }
 
 QTreeView::item:hover,
-QTableView::item:hover
+QTableView::item:hover,
+QListView::item:hover
 {
     background-color: #eef1f5;
 }
 
 QTreeView::item:selected,
-QTableView::item:selected
+QTableView::item:selected,
+QListView::item:selected
 {
     background-color: #e4dcfb;
     color: #ffffff;
@@ -465,6 +469,12 @@ QGroupBox::title
 /* --------------------------------------------------------------------------
    Output log
    -------------------------------------------------------------------------- */
+
+#operationStatus
+{
+    background-color: #ffffff;
+    border-top: 1px solid #dfe3ea;
+}
 
 #operationLog
 {

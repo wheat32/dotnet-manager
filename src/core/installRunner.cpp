@@ -106,7 +106,8 @@ InstallRunner::InstallRunner(QObject* parent)
 {
     connect(m_runner, &CommandRunner::outputLine, this, &InstallRunner::outputLine);
 
-    connect(m_runner, &CommandRunner::finished, this, [this](const int exitCode, const bool ok) {
+    connect(m_runner, &CommandRunner::finished, this, [this](const int exitCode, const bool ok)
+    {
         if (ok && exitCode == 0)
         {
             emit finished(true, tr("%1 finished successfully.").arg(m_description));
@@ -300,6 +301,73 @@ bool InstallRunner::install(const InstallRequest& request)
     DBG_INSTALL(QStringLiteral("Installing: ") + request.describe());
     return launch(script, args, DotnetPaths::installRootNeedsElevation(), childEnvironment(),
                   tr("Installing %1").arg(request.describe()));
+}
+
+bool InstallRunner::runPackageCommand(const QStringList& command, const bool needsRoot,
+                                      const QStringList& environment,
+                                      const QString& description)
+{
+    if (command.isEmpty())
+    {
+        emit finished(false, tr("No command to run."));
+        return false;
+    }
+
+    QStringList arguments = command;
+    const QString program = arguments.takeFirst();
+
+    DBG_INSTALL(QStringLiteral("Package command: ") + command.join(QLatin1Char(' ')));
+    return launch(program, arguments, needsRoot, environment, description);
+}
+
+bool InstallRunner::removeMany(const QList<InstalledComponent>& components)
+{
+    if (components.isEmpty())
+    {
+        emit finished(false, tr("Nothing to remove."));
+        return false;
+    }
+    if (components.size() == 1)
+    {
+        return remove(components.first());
+    }
+
+    QStringList paths;
+    QStringList names;
+    for (const InstalledComponent& component : components)
+    {
+        if (component.isPackageManaged())
+        {
+            emit finished(false, tr("%1 was installed by the %2 package and has to be removed "
+                                    "with your package manager.")
+                                     .arg(component.displayName(), component.owningPackage));
+            return false;
+        }
+
+        if (isRemovableVersionDir(component.path) == false)
+        {
+            DBG_INSTALL(QStringLiteral("Refusing to remove non-version path: ") + component.path);
+            emit finished(false,
+                          tr("Refusing to remove %1: it is not a version directory inside %2.")
+                              .arg(component.path, DotnetPaths::installRoot()));
+            return false;
+        }
+
+        paths.append(component.path);
+        names.append(component.displayName());
+    }
+
+    DBG_INSTALL(QStringLiteral("Removing %1 versions in one command")
+                    .arg(QString::number(paths.size())));
+
+    // "--" first so a path that somehow begins with a dash is still treated
+    // as a path.
+    QStringList arguments{QStringLiteral("-rf"), QStringLiteral("--")};
+    arguments += paths;
+
+    return launch(QStringLiteral("rm"), arguments,
+                  DotnetPaths::installRootNeedsElevation(), {},
+                  tr("Removing %n version(s)", nullptr, static_cast<int>(paths.size())));
 }
 
 bool InstallRunner::remove(const InstalledComponent& component)

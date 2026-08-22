@@ -84,13 +84,126 @@ QString filePath()
 
 QStringList rollForwardPolicies()
 {
-    // Straight from the global.json schema. Listed rather than reduced to a
-    // couple of "sensible" ones so a user who knows what they want can say it.
-    return {QStringLiteral("latestPatch"),  QStringLiteral("latestFeature"),
-            QStringLiteral("latestMinor"),  QStringLiteral("latestMajor"),
-            QStringLiteral("patch"),        QStringLiteral("feature"),
-            QStringLiteral("minor"),        QStringLiteral("major"),
-            QStringLiteral("disable")};
+    // Straight from the global.json schema, ordered from the narrowest match
+    // to the widest so the list reads as a scale rather than an alphabet.
+    return {QStringLiteral("disable"),      QStringLiteral("patch"),
+            QStringLiteral("latestPatch"),  QStringLiteral("feature"),
+            QStringLiteral("latestFeature"), QStringLiteral("minor"),
+            QStringLiteral("latestMinor"),  QStringLiteral("major"),
+            QStringLiteral("latestMajor")};
+}
+
+QString rollForwardLabel(const QString& policy)
+{
+    // The two families differ in a way the names do not make obvious: the
+    // plain ones try the exact version first and only move if it is missing,
+    // while the "latest" ones always take the newest match.
+    if (policy == QLatin1String("disable"))
+    {
+        return QCoreApplication::translate("DefaultSdk", "Use that exact version only");
+    }
+    if (policy == QLatin1String("patch"))
+    {
+        return QCoreApplication::translate("DefaultSdk",
+                                           "That version, or its newest patch");
+    }
+    if (policy == QLatin1String("latestPatch"))
+    {
+        return QCoreApplication::translate("DefaultSdk",
+                                           "Newest patch of the same feature band");
+    }
+    if (policy == QLatin1String("feature"))
+    {
+        return QCoreApplication::translate("DefaultSdk",
+                                           "That version, then the next feature band");
+    }
+    if (policy == QLatin1String("latestFeature"))
+    {
+        return QCoreApplication::translate("DefaultSdk",
+                                           "Newest feature band of the same minor version");
+    }
+    if (policy == QLatin1String("minor"))
+    {
+        return QCoreApplication::translate("DefaultSdk",
+                                           "That version, then the next minor version");
+    }
+    if (policy == QLatin1String("latestMinor"))
+    {
+        return QCoreApplication::translate("DefaultSdk",
+                                           "Newest minor version of the same major version");
+    }
+    if (policy == QLatin1String("major"))
+    {
+        return QCoreApplication::translate("DefaultSdk",
+                                           "That version, then the next major version");
+    }
+    if (policy == QLatin1String("latestMajor"))
+    {
+        return QCoreApplication::translate("DefaultSdk", "Newest installed SDK");
+    }
+    return policy;
+}
+
+QString rollForwardDescription(const QString& policy)
+{
+    if (policy == QLatin1String("disable"))
+    {
+        return QCoreApplication::translate(
+            "DefaultSdk", "Does not roll forward. An exact match is required, so dotnet fails "
+                          "once this version is gone.");
+    }
+    if (policy == QLatin1String("patch"))
+    {
+        return QCoreApplication::translate(
+            "DefaultSdk", "Uses the specified version. If it is not found, rolls forward to the "
+                          "latest patch level. If that is not found, fails. This is the legacy "
+                          "behavior from earlier SDKs.");
+    }
+    if (policy == QLatin1String("latestPatch"))
+    {
+        return QCoreApplication::translate(
+            "DefaultSdk", "Uses the latest installed patch level matching the requested major, "
+                          "minor and feature band, at or above the specified version. If not "
+                          "found, fails.");
+    }
+    if (policy == QLatin1String("latestFeature"))
+    {
+        return QCoreApplication::translate(
+            "DefaultSdk", "Uses the highest installed feature band and patch level matching the "
+                          "requested major and minor, at or above the specified version. If not "
+                          "found, fails.");
+    }
+    if (policy == QLatin1String("latestMinor"))
+    {
+        return QCoreApplication::translate(
+            "DefaultSdk", "Uses the highest installed minor version, feature band and patch "
+                          "level matching the requested major, at or above the specified "
+                          "version. If not found, fails.");
+    }
+    if (policy == QLatin1String("latestMajor"))
+    {
+        return QCoreApplication::translate(
+            "DefaultSdk", "Uses the highest installed SDK at or above the specified version. If "
+                          "not found, fails.");
+    }
+    // feature, minor and major share one escalating rule; only how far they
+    // are willing to climb differs.
+    const QString scope = policy == QLatin1String("feature")
+                              ? QCoreApplication::translate("DefaultSdk", "feature band")
+                              : (policy == QLatin1String("minor")
+                                     ? QCoreApplication::translate("DefaultSdk", "minor version")
+                                     : QCoreApplication::translate("DefaultSdk",
+                                                                   "major version"));
+    return QCoreApplication::translate(
+               "DefaultSdk", "Uses the latest patch level for the specified version. If it is "
+                             "not found, climbs to the next higher %1 and uses the latest patch "
+                             "level there. If that is not found, fails.")
+        .arg(scope);
+}
+
+QString rollForwardDocsUrl()
+{
+    return QStringLiteral("https://learn.microsoft.com/dotnet/core/tools/global-json#rollforward");
 }
 
 QString defaultRollForwardPolicy() { return QStringLiteral("latestPatch"); }

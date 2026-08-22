@@ -90,7 +90,8 @@ QList<InstalledComponent> scan()
     }
 
     std::sort(components.begin(), components.end(),
-              [](const InstalledComponent& left, const InstalledComponent& right) {
+              [](const InstalledComponent& left, const InstalledComponent& right)
+              {
                   if (left.kind != right.kind)
                   {
                       return left.kind == ComponentKind::Sdk;
