@@ -3,6 +3,7 @@
 #include "../core/installRunner.h"
 #include "../core/releaseCatalog.h"
 #include "../core/updatePlan.h"
+#include "../dialogs/componentSelectDialog.h"
 
 #include <QHash>
 #include <QList>
@@ -121,6 +122,13 @@ private:
     // Why the action button is greyed out, for its tooltip.
     [[nodiscard]] QString disabledReason() const;
     [[nodiscard]] QList<InstallRequest> requestsForCurrentRow() const;
+    // Runs the action the button names. Not const: installing a whole channel
+    // asks which components to take, and that needs the channel's release
+    // list, which may still have to be fetched.
+    void performCurrentRowAction();
+    // The components a channel can install, derived from its release list.
+    [[nodiscard]] QList<SelectableComponent> selectableComponents(const QString& channelKey) const;
+    void askAndInstallChannel(const QString& channelKey);
     // Every installed component that a newer build exists for, plus the ones
     // that cannot be touched and why.
     [[nodiscard]] UpdatePlan buildUpdateEverythingPlan() const;
@@ -140,4 +148,6 @@ private:
     QList<ReleaseChannel> m_channels;
     QHash<QString, QList<AvailableRelease>> m_releasesByChannel;
     QList<InstalledComponent> m_installed;
+    // Set when a channel install is waiting on its release list to arrive.
+    QString m_pendingInstallChannel;
 };

@@ -95,6 +95,13 @@ AvailablePanel::AvailablePanel(ReleaseCatalog* catalog, QWidget* parent)
                     }
                 }
                 updateButtons();
+
+                if (m_pendingInstallChannel == channelKey)
+                {
+                    m_pendingInstallChannel.clear();
+                    m_status->clear();
+                    askAndInstallChannel(channelKey);
+                }
             });
 
     connect(m_catalog, &ReleaseCatalog::fetchFailed, this,
@@ -213,11 +220,7 @@ void AvailablePanel::buildUi()
 
     m_install = new QPushButton(tr("Install"), this);
     m_install->setObjectName(QStringLiteral("primaryButton"));
-    connect(m_install, &QPushButton::clicked, this, [this] {
-        const QList<InstallRequest> requests = requestsForCurrentRow();
-        if (requests.isEmpty()) return;
-        emit installRequested(requests, false);
-    });
+    connect(m_install, &QPushButton::clicked, this, [this] { performCurrentRowAction(); });
     buttons->addWidget(m_install);
 
     root->addLayout(buttons);
@@ -905,13 +908,9 @@ QList<InstallRequest> AvailablePanel::requestsForCurrentRow() const
     const QList<InstalledComponent> installed = installedIn(channelKey);
     if (installed.isEmpty())
     {
-        // Nothing from this channel is on disk, so there is nothing to bring
-        // up to date - the useful action is to install its newest SDK.
-        InstallRequest request;
-        request.kind = ComponentKind::Sdk;
-        request.version = channel->latestSdk.toString();
-        request.channel = channelKey;
-        return {request};
+        // Which parts of a fresh channel to install is a question for the
+        // user, so performCurrentRowAction() asks rather than deciding here.
+        return {};
     }
 
     QList<InstallRequest> requests;
@@ -1044,6 +1043,114 @@ void AvailablePanel::confirmUpdateEverything()
     if (requests.isEmpty() == false)
     {
         emit installRequested(requests, true);
+    }
+}
+
+QList<SelectableComponent> AvailablePanel::selectableComponents(const QString& channelKey) const
+{
+    const ReleaseChannel* channel = channelFor(channelKey);
+    if (channel == nullptr)
+    {
+        return {};
+    }
+
+    // The same grouping the tree shows, so the dialog offers exactly what the
+    // channel actually publishes rather than a list written here.
+    QList<AvailableRelease> visible;
+    const QList<AvailableRelease>& releases = m_releasesByChannel.value(channelKey);
+    for (const AvailableRelease& release : releases)
+    {
+        if (passesFilter(release))
+        {
+            visible.append(release);
+        }
+    }
+
+    QList<SelectableComponent> components;
+    const QList<ComponentGroup> groups = groupsIn(visible);
+    for (const ComponentGroup& group : groups)
+    {
+        const DotnetVersion latest = latestPublished(*channel, group.kind);
+        if (latest.isValid() == false)
+        {
+            continue;
+        }
+
+        SelectableComponent component;
+        component.label = groupLabel(group);
+        component.version = latest;
+        // The SDK carries the runtimes with it, so it is the sensible default
+        // and the runtimes are the deliberate extra.
+        component.checkedByDefault = group.kind == ComponentKind::Sdk;
+        if (group.kind == ComponentKind::Sdk)
+        {
+            component.hint = tr("Already contains both runtimes. Pick a runtime on its own "
+                                "only to run applications without building them.");
+        }
+        component.request.kind = group.kind;
+        component.request.frameworkName = group.frameworkName;
+        component.request.version = latest.toString();
+        component.request.channel = channelKey;
+        components.append(component);
+    }
+
+    return components;
+}
+
+void AvailablePanel::askAndInstallChannel(const QString& channelKey)
+{
+    const QList<SelectableComponent> components = selectableComponents(channelKey);
+    if (components.isEmpty())
+    {
+        m_status->setText(tr("No installable components were found for .NET %1.").arg(channelKey));
+        return;
+    }
+
+    ComponentSelectDialog dialog(tr("Install .NET %1").arg(channelKey), components, this);
+    if (dialog.exec() != QDialog::Accepted)
+    {
+        return;
+    }
+
+    const QList<InstallRequest> requests = dialog.selected();
+    if (requests.isEmpty() == false)
+    {
+        // The dialog listed every component and its version, so it is the
+        // confirmation.
+        emit installRequested(requests, true);
+    }
+}
+
+void AvailablePanel::performCurrentRowAction()
+{
+    const QTreeWidgetItem* item = m_tree->currentItem();
+    if (item == nullptr)
+    {
+        return;
+    }
+
+    const int rowKind = item->data(COLUMN_NAME, ROW_KIND_ROLE).toInt();
+    const QString channelKey = item->data(COLUMN_NAME, CHANNEL_KEY_ROLE).toString();
+
+    if (rowKind == ROW_KIND_CHANNEL && installedIn(channelKey).isEmpty())
+    {
+        if (m_releasesByChannel.contains(channelKey) == false)
+        {
+            // The component list comes from the channel's releases, so it has
+            // to arrive before the question can be asked.
+            m_pendingInstallChannel = channelKey;
+            m_status->setText(tr("Loading .NET %1...").arg(channelKey));
+            m_catalog->fetchChannel(channelKey);
+            return;
+        }
+        askAndInstallChannel(channelKey);
+        return;
+    }
+
+    const QList<InstallRequest> requests = requestsForCurrentRow();
+    if (requests.isEmpty() == false)
+    {
+        emit installRequested(requests, false);
     }
 }
 

@@ -150,6 +150,8 @@ set(SOURCES
         panels/workloadsPanel.cpp
         dialogs/aboutDialog.h
         dialogs/aboutDialog.cpp
+        dialogs/componentSelectDialog.h
+        dialogs/componentSelectDialog.cpp
         dialogs/setDefaultDialog.h
         dialogs/setDefaultDialog.cpp
         dialogs/settingsDialog.h
